@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fractured Light (shareable copy)</title>
+<style>
+:root{--pink:#ff2e88;--cyan:#33d6ff;--yel:#ffd23f;--vio:#8a5cff;--ink:#07040d;--paper:#fff8ee;--head:Impact,"Arial Black","Segoe UI Black",Haettenschweiler,sans-serif;--body:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--ink);color:var(--paper);font-family:var(--body);overflow:hidden;user-select:none}
+button,input,textarea{font:inherit;color:inherit}button{cursor:pointer}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;transition:filter .5s}
+body.two #gl{filter:blur(3px) brightness(.62) saturate(1.15)}
+.dots{position:fixed;inset:0;pointer-events:none;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1.4px);background-size:7px 7px;mix-blend-mode:screen;opacity:.55}
+#fade{position:fixed;inset:0;background:#000;opacity:1;pointer-events:none;transition:opacity 1.4s;z-index:30}#fade.off{opacity:0}
+#wipe{position:fixed;inset:-20% -30%;pointer-events:none;z-index:28;transform:translateX(-140%) skewX(-18deg);background:linear-gradient(90deg,var(--ink) 0 22%,var(--pink) 22% 48%,var(--yel) 48% 56%,var(--cyan) 56% 78%,var(--ink) 78%)}
+#wipe.go{animation:wipe 1.05s cubic-bezier(.6,0,.3,1) forwards}@keyframes wipe{0%{transform:translateX(-140%) skewX(-18deg)}100%{transform:translateX(140%) skewX(-18deg)}}
+.skew{transform:skewX(-12deg)}.skew>*{display:block;transform:skewX(12deg)}
+/* top of the screen */
+#hud{position:fixed;left:0;right:0;top:0;display:flex;gap:14px;align-items:flex-start;padding:14px 18px;z-index:12;pointer-events:none;opacity:0;transition:opacity .5s}body.play #hud{opacity:1}
+#place{background:var(--ink);border:2px solid var(--paper);box-shadow:5px 5px 0 var(--pink);padding:6px 18px 6px 14px;font-family:var(--head);letter-spacing:1.5px;font-size:15px;line-height:1.15}
+#place small{display:block;color:var(--cyan);font-size:11px;letter-spacing:3px}
+#gauges{margin-left:auto;display:flex;flex-direction:column;gap:7px;width:min(300px,34vw)}
+.gauge{display:flex;align-items:center;gap:8px;font-family:var(--head);font-size:12px;letter-spacing:2px}
+.gauge b{width:86px;text-align:right;font-weight:400}.bar{flex:1;height:14px;background:#1b1228;border:2px solid var(--paper);overflow:hidden}
+.bar i{display:block;height:100%;width:0;transition:width .7s cubic-bezier(.2,.9,.2,1)}#gLove i{background:linear-gradient(90deg,#ff7ab3,var(--pink))}#gObs i{background:linear-gradient(90deg,var(--cyan),var(--vio) 60%,#c3003f)}
+#menuBtn{pointer-events:auto;background:var(--ink);border:2px solid var(--paper);width:44px;height:38px;font-size:18px;box-shadow:4px 4px 0 var(--cyan)}
+.pop{position:fixed;font-family:var(--head);font-size:26px;letter-spacing:1px;pointer-events:none;z-index:14;animation:pop 1.5s ease-out forwards;text-shadow:2px 2px 0 var(--ink)}@keyframes pop{0%{opacity:0;transform:translateY(12px) scale(.7)}18%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-46px)}}
+/* the title */
+#title{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;justify-content:center;padding:6vh 7vw;background:linear-gradient(100deg,rgba(7,4,13,.93) 0 46%,rgba(7,4,13,.25) 78%,transparent)}
+#title h1{font-family:var(--head);font-weight:400;font-size:clamp(46px,9.5vw,128px);line-height:.86;margin:0;letter-spacing:1px;transform:skewX(-9deg);text-shadow:5px 5px 0 var(--pink),-4px -3px 0 var(--cyan)}
+#title h1 em{font-style:normal;color:var(--yel)}
+#title p.tag{font-family:var(--head);letter-spacing:5px;color:var(--cyan);margin:20px 0 26px;font-size:clamp(12px,1.5vw,17px)}
+#adult{display:flex;flex-wrap:wrap;align-items:center;gap:.5em;margin:.9em 0 .2em .2em;font:700 14px/1.2 Fredoka,system-ui,sans-serif;color:#7a2e52;cursor:pointer;max-width:34em}
+#adult input{width:18px;height:18px;accent-color:#e0508a;cursor:pointer}#adult small{flex-basis:100%;font-weight:600;font-size:12px;opacity:.78}
+.big{font-family:var(--head);font-size:21px;letter-spacing:2px;background:var(--pink);border:2px solid var(--paper);padding:11px 30px 11px 24px;box-shadow:6px 6px 0 var(--ink),7px 7px 0 var(--paper);margin:0 16px 14px 0}
+.big:hover:not(:disabled){background:var(--yel);color:var(--ink)}.big.alt{background:var(--ink)}.big:disabled{filter:grayscale(1);opacity:.45;cursor:not-allowed}
+#cast{margin-top:16px;max-width:560px;display:grid;gap:8px}
+#castSheet{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(7,4,13,.88)}#castSheet.on{display:flex}
+#castSheet>div{width:min(700px,92vw);max-height:86vh;overflow:auto;background:#120b1f;border:3px solid var(--paper);box-shadow:8px 8px 0 var(--pink);padding:18px 20px}
+#castSheet h2{font-family:var(--head);font-weight:400;letter-spacing:2px;font-size:26px;color:var(--yel);margin:0 0 6px}#castSheet p{margin:0 0 12px;color:#cfc6e4;font-size:14px;line-height:1.45}
+.cf{display:grid;grid-template-columns:1fr 190px 150px;gap:8px;align-items:center;margin-bottom:7px;font-size:13.5px}.cf b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff;font-weight:600}.cf select,.cf input{background:#1b1230;border:2px solid #4a3a66;color:#fff;padding:6px 8px;font:inherit;min-width:0;width:100%}.cf.q select{border-color:var(--pink)}.cf.h{color:var(--yel);font-family:var(--head);letter-spacing:1.5px;font-size:12px;margin-bottom:4px}
+#castSheet .row{display:flex;gap:12px;align-items:center;margin-top:14px}body.drop #title{outline:3px dashed var(--yel);outline-offset:-10px}
+.slot{display:flex;align-items:center;gap:12px;background:rgba(7,4,13,.82);border:2px solid #4a3a66;padding:9px 12px;font-size:14px}.slot.ok{border-color:var(--cyan)}
+.slot b{font-family:var(--head);font-weight:400;letter-spacing:1.5px;width:74px;color:var(--yel)}.slot span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfc6e4}
+.mini{background:var(--ink);border:2px solid var(--paper);padding:5px 12px;font-size:13px;font-family:var(--head);letter-spacing:1px}.mini:hover{background:var(--cyan);color:var(--ink)}
+.note{font-size:13px;color:#b9aed2;max-width:560px;line-height:1.45;margin:10px 0 0}
+#hint{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%) skewX(-12deg);z-index:11;background:var(--yel);color:var(--ink);font-family:var(--head);letter-spacing:2px;padding:8px 22px;border:2px solid var(--ink);box-shadow:5px 5px 0 var(--pink);display:none;animation:bob 1.6s ease-in-out infinite}@keyframes bob{50%{margin-bottom:8px}}
+#hint.show{display:block}
+#keys{position:fixed;left:18px;bottom:16px;z-index:11;display:none;background:rgba(7,4,13,.82);border:2px solid #4a3a66;padding:6px 12px;font-size:12.5px;color:#cfc6e4;letter-spacing:.3px}body.room #keys{display:block}#keys b{font-family:var(--head);font-weight:400;letter-spacing:1.5px;color:var(--yel);margin:0 5px 0 12px}#keys b:first-child{margin-left:0}
+#note{position:fixed;left:50%;bottom:17vh;transform:translateX(-50%);z-index:12;display:none;width:min(760px,90vw);background:rgba(7,4,13,.93);border:2px solid var(--cyan);box-shadow:7px 7px 0 rgba(138,92,255,.7);padding:14px 20px;font-size:clamp(16px,2vw,20px);line-height:1.45;cursor:pointer}#note.show{display:block}#note small{display:block;font-family:var(--head);letter-spacing:2.5px;color:var(--cyan);font-size:11px;margin-bottom:5px}
+#skip{position:fixed;right:18px;bottom:18px;z-index:31;display:none}body.intro #skip{display:block}
+/* talking */
+#talk{position:fixed;inset:0;z-index:10;display:none}body.talk #talk{display:block}
+#spr{position:absolute;left:50%;bottom:0;height:94vh;max-width:96vw;transform:translateX(-46%);transform-origin:50% 100%;pointer-events:none;filter:drop-shadow(0 0 22px rgba(255,46,136,.28));display:none}
+body.two #spr{display:block;animation:breathe 4.2s ease-in-out infinite}#spr.in{animation:sprin .45s cubic-bezier(.2,1.4,.4,1),breathe 4.2s ease-in-out .45s infinite}body.speaking #spr{animation:chat .34s ease-in-out infinite}
+@keyframes breathe{50%{transform:translateX(-46%) scale(1.012,1.018)}}@keyframes sprin{0%{transform:translateX(-46%) translateY(9%) scale(.96);opacity:0}100%{opacity:1}}@keyframes chat{50%{transform:translateX(-46%) translateY(-.55%)}}
+#box{position:absolute;left:50%;bottom:16px;width:min(1000px,94vw);transform:translateX(-50%)}
+#name{display:inline-block;background:var(--pink);border:2px solid var(--paper);padding:5px 30px 5px 18px;font-family:var(--head);font-size:22px;letter-spacing:2px;margin-left:14px;box-shadow:4px 4px 0 var(--ink)}
+#name small{font-size:11px;letter-spacing:3px;color:var(--ink);margin-left:10px}
+#line{background:rgba(7,4,13,.93);border:2px solid var(--paper);outline:2px solid var(--ink);box-shadow:8px 8px 0 rgba(255,46,136,.75);padding:16px 22px 18px;min-height:104px;font-size:clamp(17px,2.1vw,22px);line-height:1.45;margin-top:-2px;cursor:pointer;user-select:text}
+#line.think::after{content:"…";animation:blink 1s steps(2) infinite;color:var(--cyan)}@keyframes blink{50%{opacity:.2}}
+#you{font-size:13px;color:var(--cyan);margin:0 0 6px 16px;min-height:17px;letter-spacing:.3px}#you b{font-family:var(--head);font-weight:400;letter-spacing:2px;color:var(--yel);margin-right:6px}
+#opts{display:flex;flex-wrap:wrap;gap:9px;margin:11px 4px 0}
+.opt{background:var(--ink);border:2px solid var(--cyan);padding:8px 18px;font-size:15px;transform:skewX(-10deg);box-shadow:3px 3px 0 var(--vio)}.opt span{display:block;transform:skewX(10deg)}.opt:hover{background:var(--cyan);color:var(--ink)}
+#sayrow{display:flex;gap:9px;margin:10px 4px 0}#say{flex:1;background:rgba(7,4,13,.93);border:2px solid var(--paper);padding:10px 14px;font-size:16px;outline:none;user-select:text}#say:focus{border-color:var(--yel)}
+#send{background:var(--pink);border:2px solid var(--paper);padding:0 24px;font-family:var(--head);letter-spacing:2px;font-size:16px}#send:hover{background:var(--yel);color:var(--ink)}
+#leave{position:absolute;left:18px;top:74px}body.busy #opts,body.busy #sayrow{opacity:.35;pointer-events:none}
+/* side panel */
+#panel{position:fixed;right:0;top:0;bottom:0;width:min(470px,96vw);background:rgba(10,6,20,.97);border-left:3px solid var(--pink);z-index:40;transform:translateX(105%);transition:transform .28s;display:flex;flex-direction:column}#panel.on{transform:none}
+#panel header{display:flex;align-items:center;gap:6px;padding:12px 14px;border-bottom:2px solid #33254d;flex-wrap:wrap}#panel header button{font-family:var(--head);letter-spacing:1.5px;font-size:14px;background:none;border:2px solid transparent;padding:6px 11px}#panel header button.on{border-color:var(--yel);color:var(--yel)}#panel header .x{margin-left:auto;font-size:18px}
+#pbody{padding:14px 16px 26px;overflow:auto;flex:1;user-select:text}#pbody label{display:block;font-family:var(--head);letter-spacing:1.5px;font-size:13px;color:var(--cyan);margin:13px 0 4px}
+#pbody textarea,#pbody input[type=text]{width:100%;background:#150e22;border:2px solid #4a3a66;padding:8px 10px;font-size:14px;line-height:1.4;resize:vertical;outline:none}#pbody textarea:focus,#pbody input[type=text]:focus{border-color:var(--yel)}
+#pbody input[type=range]{width:100%;accent-color:var(--pink);margin:2px 0 4px}#pbody p{font-size:13.5px;line-height:1.5;color:#cfc6e4;margin:8px 0}.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:10px}
+.cell{border:2px solid #4a3a66;background:#150e22;aspect-ratio:3/4;position:relative;overflow:hidden;cursor:pointer;display:flex;align-items:flex-end}.cell.has{border-color:var(--cyan)}.cell img,.cell video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 6%}
+.cell b{position:relative;width:100%;background:rgba(7,4,13,.85);font-family:var(--head);font-weight:400;font-size:10.5px;letter-spacing:.8px;padding:3px 3px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cell u{position:absolute;right:2px;top:2px;background:var(--pink);text-decoration:none;font-size:12px;padding:0 6px;z-index:2;display:none}.cell.mine u{display:block}.cell.sel{border-color:var(--yel);box-shadow:0 0 0 2px var(--yel)}.cell.mine b{color:var(--cyan)}
+#pbody.em{padding-bottom:0}#emoEd{position:sticky;bottom:0;margin:14px -16px 0;padding:0 16px 12px;background:#0d0818;border-top:2px solid var(--pink);z-index:3}#emoEd:empty{display:none}#pbody.em .grid{margin-bottom:16px}
+.ed{display:flex;gap:12px;padding-top:12px}.prev{flex:0 0 108px;height:192px;background:#1b1230;border:2px solid #4a3a66;overflow:hidden}.edf label{margin:7px 0 3px!important;font-size:12px!important}.edf textarea,.edf input[type=text]{padding:5px 8px!important;font-size:13px!important}.edf .row{margin:7px 0 0}.prev video,.prev img{width:100%;height:100%;object-fit:cover;object-position:50% 0}.edf{flex:1;min-width:0}.edf label:first-child{margin-top:0!important}.edf .seg button{text-transform:uppercase;font-size:11px;padding:4px 7px;margin:0 3px 4px 0}#pbody input:disabled{opacity:.6}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0;flex-wrap:wrap}.row>span{flex:1;font-size:14px}.seg button{background:#150e22;border:2px solid #4a3a66;padding:5px 11px;font-size:13px}.seg button.on{border-color:var(--yel);color:var(--yel)}
+#ending{position:fixed;inset:0;z-index:45;background:rgba(7,4,13,.9);display:none;align-items:center;justify-content:center;padding:5vw}#ending.on{display:flex}
+#ending div{max-width:760px;text-align:center}#ending h2{font-family:var(--head);font-weight:400;font-size:clamp(44px,8vw,104px);margin:0;transform:skewX(-9deg);text-shadow:5px 5px 0 var(--pink),-4px -3px 0 var(--cyan);line-height:.9}#ending h3{font-family:var(--head);font-weight:400;letter-spacing:5px;color:var(--yel);margin:14px 0}#ending p{font-size:19px;line-height:1.55;margin:0 0 26px}
+/* a call */
+#callBtn{pointer-events:auto;background:var(--pink);border:2px solid var(--paper);height:38px;padding:0 14px;font-family:var(--head);letter-spacing:1.5px;font-size:14px;box-shadow:4px 4px 0 var(--ink)}#callBtn:hover{background:var(--yel);color:var(--ink)}
+body.call #callBtn,body.call #place,body.intro #callBtn,body.title #callBtn{display:none}body.call #talk{display:block}body.call #box,body.call #leave{display:none}
+body.call.two #spr{display:block;height:150vh;max-width:none;top:-3vh;bottom:auto;transform:translateX(-50%);animation:none}body.call.two.speaking #spr{animation:chatc .34s ease-in-out infinite}@keyframes chatc{50%{transform:translateX(-50%) translateY(-.4%)}}body.call.two #gl{filter:brightness(.8)}
+#call{position:fixed;inset:0;z-index:13;display:none;pointer-events:none}body.call #call{display:block}#call>*{pointer-events:auto}
+#cTop{position:absolute;left:18px;top:14px;background:var(--ink);border:2px solid var(--paper);box-shadow:5px 5px 0 var(--pink);padding:6px 20px 6px 14px;font-family:var(--head);letter-spacing:1.5px;font-size:16px}
+#cTop i{font-style:normal;color:var(--cyan);margin-left:12px;font-size:13px;letter-spacing:2px}#cWhat{color:var(--yel)!important}#cWhat:empty{display:none}#cTop u{text-decoration:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:#3cff9a;margin-right:9px;animation:blink 1.2s steps(2) infinite}
+#cSelf{position:absolute;right:18px;top:96px;width:clamp(96px,13vw,170px);aspect-ratio:3/4;border:3px solid var(--paper);box-shadow:5px 5px 0 var(--cyan)}#cSelf::after{content:"YOU";position:absolute;left:0;bottom:0;background:var(--ink);font-family:var(--head);font-size:11px;letter-spacing:2px;padding:2px 8px}
+#cCap{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);width:min(900px,92vw);text-align:center}
+#cHim{display:inline-block;margin:0;background:rgba(7,4,13,.86);border:2px solid var(--paper);box-shadow:6px 6px 0 rgba(255,46,136,.75);padding:10px 18px;font-size:clamp(17px,2.2vw,23px);line-height:1.4;user-select:text}#cHim:empty{display:none}
+#cYou{display:inline-block;margin:0 0 8px;color:var(--cyan);font-size:15px;line-height:1.35;background:rgba(7,4,13,.84);border:1px solid #4a3a66;padding:4px 12px;max-width:100%}#cYou:empty{display:none}#cYou::before{content:"YOU";font-family:var(--head);letter-spacing:2px;color:var(--yel);margin-right:9px}#cCap p{clear:both}#cCap{display:flex;flex-direction:column;align-items:center}
+#cBtns{position:absolute;left:50%;bottom:58px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;justify-content:center;width:max-content;max-width:96vw}
+#cMic{background:var(--pink);border:2px solid var(--paper);padding:13px 30px;font-family:var(--head);font-size:19px;letter-spacing:2px;transform:skewX(-10deg);box-shadow:6px 6px 0 var(--ink),7px 7px 0 var(--paper);min-width:270px}#cMic span,#cEnd span,#cHear span{display:block;transform:skewX(10deg)}
+body[data-call=listening] #cMic{background:var(--yel);color:var(--ink);animation:glow 1s ease-in-out infinite}@keyframes glow{50%{filter:brightness(1.22) saturate(1.2)}}body[data-call=thinking] #cMic,body[data-call=speaking] #cMic,body[data-call=ringing] #cMic{background:#2a2040;color:#b9aed2;cursor:default}
+#cEnd{background:#d2143c;border:2px solid var(--paper);padding:13px 20px;font-family:var(--head);font-size:15px;letter-spacing:2px;transform:skewX(-10deg)}#cEnd:hover{background:#ff3b5f}#cHear{background:var(--ink);border:2px solid var(--cyan);padding:13px 18px;font-family:var(--head);font-size:15px;letter-spacing:2px;transform:skewX(-10deg)}#cHear:hover,#cHear.hot{background:var(--cyan);color:var(--ink)}#cHear.hot{animation:glow 1s ease-in-out infinite}#cHear[hidden]{display:none}
+#cRow{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;width:min(720px,94vw)}#cType{flex:1;background:rgba(7,4,13,.9);border:2px solid #6a5a8c;padding:6px 12px;font-size:14px;outline:none;user-select:text}#cType:focus{border-color:var(--yel)}
+body.nomic #cMic{display:none}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:60;background:var(--yel);color:var(--ink);border:2px solid var(--ink);padding:9px 18px;font-size:14.5px;max-width:92vw;display:none;box-shadow:5px 5px 0 var(--pink)}
+@media (max-width:640px){#gauges{width:44vw}.gauge b{width:64px;font-size:10px}#place{font-size:12px}#line{min-height:92px}}
+body.asleep #hud,body.asleep #lhud,body.asleep #keys,body.asleep #hint{opacity:0;transition:opacity .4s}
+/* the loading screen: the characters, the town and its lights are unpacked behind it */
+@font-face{font-family:Fredoka;font-weight:700 900;src:url(ui/fredoka-700.woff2) format("woff2");font-display:swap}@font-face{font-family:Pacifico;src:url(ui/pacifico.woff2) format("woff2");font-display:swap}
+#loader{position:fixed;inset:0;z-index:55;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;padding:24px 16px;text-align:center;color:#fff7f1;font-family:Fredoka,"Arial Rounded MT Bold","Segoe UI",system-ui,sans-serif;background:radial-gradient(60% 48% at 50% 36%,rgba(255,95,162,.24),transparent 70%),radial-gradient(rgba(255,156,199,.10) 1.6px,transparent 1.9px) 0 0/22px 22px,#1a0b14;transition:opacity .9s ease}
+#loader.off{opacity:0;pointer-events:none}
+#loader .sig{width:min(30vmin,210px);height:auto;animation:ldSpin 18s linear infinite;filter:drop-shadow(0 0 22px rgba(255,46,136,.55))}
+@keyframes ldSpin{to{transform:rotate(360deg)}}
+#loader h2{font-family:Fredoka,"Arial Rounded MT Bold","Segoe UI",sans-serif;font-weight:700;font-size:clamp(36px,6.6vw,74px);line-height:.94;margin:4px 0 0;letter-spacing:0;transform:rotate(-3deg);color:#fff;-webkit-text-stroke:clamp(5px,.6vw,8px) #2a1420;paint-order:stroke fill;text-shadow:0 .075em 0 #2a1420,0 .13em 0 #ff5fa2}
+#loader .tag{font-family:Pacifico,"Segoe Script","Brush Script MT",cursive;font-size:clamp(15px,2vw,20px);color:#ff9cc7;margin:0 0 6px}
+#loader .bar{flex:none;width:min(78vw,460px);height:12px;border-radius:99px;background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,46,136,.5);overflow:hidden}
+#loader .bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#ff5fa2,#ffd9e8);box-shadow:0 0 14px rgba(255,46,136,.7);transition:width .45s ease}
+#loader .pct{font-weight:700;letter-spacing:3px;font-size:15px;color:#ff9cc7}
+#loader .what{font-size:15px;min-height:1.4em}
+#loader .sub{font-size:12px;opacity:.55;letter-spacing:.4px;min-height:1.3em}
+#loader .tip{font-size:13px;opacity:.78;max-width:min(86vw,440px);min-height:2.8em;line-height:1.45;transition:opacity .4s}
+#ldGo{font-family:Fredoka,"Arial Rounded MT Bold",sans-serif;font-weight:700;letter-spacing:1.5px;font-size:18px;padding:8px 28px 9px;border:2.5px solid #fff7f1;border-radius:999px;background:#ff5fa2;color:#fff;box-shadow:0 4px 0 #2a1420;cursor:pointer;transition:transform .15s,background .2s}
+#ldGo:hover,#ldGo:focus-visible{background:#ff7db6;transform:translateY(-2px);outline:none}
+#loader .note{font-size:11.5px;opacity:.5;max-width:min(86vw,380px)}
+#ldPill{position:fixed;left:12px;bottom:12px;z-index:54;padding:6px 12px;border-radius:999px;background:rgba(26,11,20,.85);border:1px solid rgba(255,95,162,.6);color:#fff7f1;font:600 12px Fredoka,"Segoe UI",sans-serif;pointer-events:none;transition:opacity .6s}
+#ldPill.off{opacity:0}
+@media (prefers-reduced-motion:reduce){#loader .sig{animation:none}}
+</style>
+</head>
+<body>
+<div id="loader"><img class="sig" src="ui/sigil.webp" alt=""><h2>Fractured Light</h2><div class="tag">they have been waiting for you ♡</div><div class="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><div class="pct">0%</div><div class="what">Opening the gates…</div><div class="sub"></div><div class="tip"></div><button id="ldGo" hidden>PLAY NOW</button><div class="note" hidden>Everyone is here. The town keeps loading while you play, so it may be a little choppy for a minute.</div></div><div id="ldPill" class="off"></div>
+<canvas id="gl"></canvas><div class="dots"></div>
+<div id="hud"><div id="place" class="skew"><span>CHAPEL OF AURA<small>NIGHT</small></span></div>
+  <div id="gauges"><div class="gauge"><b>LOVE</b><div class="bar skew" id="gLove"><i></i></div></div><div class="gauge"><b>OBSESSION</b><div class="bar skew" id="gObs"><i></i></div></div></div>
+  <button id="callBtn">CALL HIM</button><button id="menuBtn" title="Menu">☰</button></div>
+<div id="title"><img id="doily" src="ui/doily.webp" alt=""><div id="tcard">
+  <i class="fh" style="--x:6%;--s:20px;--t:13s;--d:-2s">♥</i><i class="fh" style="--x:24%;--s:14px;--t:17s;--d:-9s">♥</i><i class="fh" style="--x:43%;--s:24px;--t:15s;--d:-5s">♥</i><i class="fh" style="--x:61%;--s:16px;--t:19s;--d:-13s">♥</i><i class="fh" style="--x:78%;--s:22px;--t:14s;--d:-7s">♥</i><i class="fh" style="--x:92%;--s:13px;--t:18s;--d:-1s">♥</i>
+  <h1>Fractured<br><em>L<span class="hi">ı<b>♥</b></span>ght</em></h1><p class="tag">they have been waiting for you ♡</p>
+  <div><button class="big" id="bNew"><span>New Game</span></button><button class="big alt" id="bCont" hidden><span>Continue</span></button></div>
+  <p id="guestRow" hidden><button class="mini" id="bGuest">👥 guest game</button><small id="guestSay"></small></p>
+  <label id="adult"><input type="checkbox" id="cAdult"><span>I'm 18 or older</span><small>For adults only: a psychological horror game with dark themes (words in blood, demons, jump scares; nothing gory). Everyone in Aura has their own voice.</small></label>
+  <div id="cast"><div class="slot" id="sAll"><b>♥</b><span>pick all your .vrm files in one go</span><button class="mini" id="bAll">add my characters</button></div>
+    <div class="slot" id="sGrace"><b>pastor</b><span>Azhrael isn't here yet</span><button class="mini" data-vrm="grace">add Azhrael</button></div>
+    <div class="slot" id="sPlayer"><b>you</b><span>your own 3D self, if you like</span><button class="mini" data-vrm="player">add you</button></div>
+    <div class="slot" id="sFam"><b>family</b><span>Mom, Dad, Luke and Mr. Brown</span><button class="mini" data-vrm="mom">Mom</button><button class="mini" data-vrm="dad">Dad</button><button class="mini" data-vrm="luke">Luke</button><button class="mini" data-vrm="john">John</button></div></div>
+  <p class="note" id="tnote">Press “add my characters” and pick the game's .vrm character files, all in one go. They stay on this computer.</p></div></div>
+<div id="hint"><span></span></div><div id="keys"><b>W S</b>walk<b>W W</b>run<b>A D</b>turn<b>SHIFT</b>sneak<b>R</b>bike<b>SPACE</b>jump<b>DRAG</b>look round<b>E</b>talk, use<b>B</b>bag</div><div id="note"><small></small><span></span></div><button class="mini" id="skip">SKIP ▸▸</button>
+<div id="talk"><canvas id="spr"></canvas><button class="mini" id="leave">◂ STEP BACK</button>
+  <div id="box"><div id="you"></div><div id="name" class="skew"><span></span></div><div id="line"></div><div id="opts"></div>
+    <div id="sayrow"><input id="say" maxlength="300" placeholder="Say something to him…" autocomplete="off"><button id="send">SAY</button></div></div></div>
+<div id="call"><div id="cTop" class="skew"><span><u></u><b id="cName"></b><i id="cTime">00:00</i><i id="cWhat"></i></span></div><div id="cSelf"></div><div id="cCap"><p id="cYou"></p><p id="cHim"></p></div><div id="cBtns"><button id="cMic"><span>TAP TO TALK</span></button><button id="cHear" hidden><span>HEAR HIM AGAIN</span></button><button id="cEnd"><span>END CALL</span></button></div><div id="cRow"><input id="cType" maxlength="300" placeholder="Press Space to talk, or type to him here and press Enter…" autocomplete="off"><button class="mini" id="cLook">SHOW HIS SPRITE</button></div></div>
+<div id="panel"><header><button data-tab="file">HIS FILE</button><button data-tab="sprites">EMOTES</button><button data-tab="wave">HIS WAVE</button><button data-tab="town">THE TOWN</button><button data-tab="set">SETTINGS</button><button id="toTitle" title="Back to the title screen. Your game is kept: press Continue to come back">TITLE SCREEN</button><button class="x" data-tab="">✕</button></header><div id="pbody"></div></div>
+<div id="ending"><div><h3 id="eKind"></h3><h2 id="eTitle"></h2><p id="eText"></p><button class="big" id="eAgain"><span>PLAY AGAIN</span></button><button class="big alt" id="eStay"><span>KEEP TALKING</span></button></div></div>
+<div id="fade"></div><div id="wipe"></div><div id="toast"></div>
+<div id="castSheet"><div><h2>who is who?</h2><p>Check who each file is. Leave the last box empty for someone's everyday look. A word in it (cardigan, jacket, magical) makes that file one more outfit for them.</p><div class="cf h"><span>FILE</span><span>WHO IS IT</span><span>OUTFIT</span></div><div id="castList"></div><div class="row"><button class="big" id="castGo"><span>Bring them in</span></button><button class="mini" id="castNo">never mind</button></div></div></div>
+<input type="file" id="fAll" accept=".vrm,.glb" multiple hidden><input type="file" id="fVrm" accept=".vrm" hidden><input type="file" id="fSpr" accept="image/*,video/*,.gif,.mp4,.webm,.mov" multiple hidden>
+<script src="chapel3d.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+/* the loading screen: everyone, the town and its lights are unpacked behind it, so nothing heavy is left to do once she plays (once every character is in she may skip the rest: the town goes on loading while she plays) */
+const LD = { s: {}, shown: 0, line: 'Opening the gates…', done: false, skip: false, chars: false, gone: false, t0: performance.now(), q: 0, tip: -1 };
+const LDTIPS = ['Press E to talk to people and use things. B opens your bag.', 'Laggy? Open the menu ☰, then SETTINGS, and set Graphics to Smooth.', 'Heart events come as you grow closer to someone, one a day.', 'The river past the back woods has fish the lake does not.', 'Sleeping in your bed saves the game.', 'He has been expecting you, little lamb.'];
+function ldStage(k, w, n) { const s = LD.s[k] = LD.s[k] || { w: 0, n: 1, d: 0 }; if (w != null) s.w = w; if (n != null) s.n = Math.max(1, n); ldDraw(); }   // a part of the loading: how much it counts for, and how many steps it has
+function ldStep(k, line, by) { const s = LD.s[k]; if (s) s.d = Math.min(s.n, s.d + (by == null ? 1 : by)); if (line) LD.line = line; ldDraw(); }
+function ldLine(t) { LD.line = t; ldDraw(); }
+function ldFrac() { let a = 0, b = 0; for (const k in LD.s) { const s = LD.s[k]; a += s.w * Math.min(1, s.d / s.n); b += s.w; } return b ? a / b : 0; }
+function ldDraw() {
+  if (LD.q) return; LD.q = requestAnimationFrame(() => { LD.q = 0; const f = LD.done ? 1 : Math.min(0.99, Math.max(LD.shown, ldFrac())), p = Math.floor(f * 100), el = $('#loader'); LD.shown = f; if (!el) return;   // (the bar never goes back)
+    el.querySelector('.bar i').style.width = (f * 100).toFixed(1) + '%'; el.querySelector('.bar').setAttribute('aria-valuenow', p); el.querySelector('.pct').textContent = p + '%'; el.querySelector('.what').textContent = LD.line;
+    const c = LD.s.cast, w = LD.s.world, h = LD.s.fetch, sub = []; if (h && h.d < h.n) sub.push('first visit only: ' + Math.round(h.d / 1048576) + ' of ' + Math.round(h.n / 1048576) + ' MB'); if (c) sub.push('characters ' + c.d + ' / ' + c.n); if (w) sub.push('places ' + w.d + ' / ' + (w.n > 1 ? w.n : '…')); el.querySelector('.sub').textContent = sub.join('   ·   ');
+    const pill = $('#ldPill'); if (LD.skip) { pill.textContent = LD.done ? 'All loaded ♥' : 'Still loading… ' + p + '%'; pill.classList.toggle('off', LD.done && performance.now() - LD.doneAt > 2600); } });
+}
+function ldHide() { if (LD.gone) return; LD.gone = true; if (window.Chapel && Chapel.sleep) Chapel.sleep(false); const el = $('#loader'); el.classList.add('off'); setTimeout(() => { el.style.display = 'none'; }, 950); }
+function ldSkip() { if (LD.gone) return; LD.skip = !LD.done; ldHide(); ldDraw(); }   // PLAY NOW: the title, while the rest comes in
+function ldEnd() { if (LD.done) return; LD.done = true; LD.doneAt = performance.now(); LD.line = 'Ready ♥'; ldDraw(); if (!LD.gone) setTimeout(ldHide, 450); else if (LD.skip) setTimeout(ldDraw, 2700); }
+setInterval(() => { if (LD.gone && !LD.skip) return; const t = performance.now() - LD.t0, el = $('#loader'); if (!el) return;
+  if (!LD.done && !LD.gone && el.querySelector('#ldGo').hidden && ((LD.chars && t > 4000) || t > 240000)) { el.querySelector('#ldGo').hidden = false; el.querySelector('.note').hidden = false; }   // (only once every character is in, as she wants; after four minutes in any case, in case a download hangs)
+  const k = Math.floor(t / 6500) % LDTIPS.length; if (k !== LD.tip) { LD.tip = k; const tp = el.querySelector('.tip'); tp.style.opacity = 0; setTimeout(() => { tp.textContent = 'Tip: ' + LDTIPS[k]; tp.style.opacity = ''; }, LD.tip === 0 && t < 2000 ? 0 : 400); } }, 500);
+$('#ldGo').onclick = ldSkip;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const FACES = ['neutral', 'smile', 'flirty', 'blush', 'jealous', 'yandere', 'sad', 'angry'];   // the faces his 3D self can make
+const BUILT = [   // the emotes that come with the game: its name, the 3D face that goes with it, and when he uses it
+  ['neutral', 'neutral', 'calm, a hand resting on his rosary'], ['smile', 'smile', 'eyes closed in a warm smile'], ['flirty', 'flirty', 'hand on his chin, teasing smile'], ['blush', 'blush', 'blushing, covering his mouth, flustered'],
+  ['jealous', 'jealous', 'shadowed eyes, jealous and cold'], ['yandere', 'yandere', 'hand over his face, wide eyes, the mask slips'], ['sad', 'sad', 'hand on his chest, hurt and sorrowful'], ['angry', 'angry', 'clenched fist, gritted teeth, furious'],
+  ['welcome', 'smile', 'opens a hand to the side, welcoming'], ['offer', 'smile', 'holds out an open hand, inviting'], ['reach', 'smile', 'reaches his hand out to the player, tender'],
+  ['laugh', 'smile', 'hand on his chest, laughing warmly'], ['lean', 'flirty', 'leans in close with a warm smile'], ['playful', 'flirty', 'leans in with his hands on his hips, teasing'],
+  ['smirk', 'flirty', 'hand on his chin, amused smirk'], ['amused', 'flirty', 'touches his collar, quietly amused'], ['proud', 'flirty', 'looks down at the player, straightening his collar, pleased with himself'],
+  ['point', 'flirty', 'points at the player with a sly smile'], ['think', 'neutral', 'hand on his chin, thinking it over'], ['vow', 'neutral', 'fist over his heart, solemn, a promise'],
+  ['stare', 'jealous', 'very close, a cold silent stare'], ['grab', 'yandere', 'his hand closes toward the player, possessive'], ['scheme', 'yandere', 'hand on his chin, dark grin, plotting'],
+  ['loom', 'yandere', 'arms spread, shadowed eyes, closing in'], ['embrace', 'yandere', 'arms open wide, eyes glowing: come to me']
+];
+const EMO = {};   // every emote by name: { id, face, hint, built }
+function emoSync() {   // the built-in ones, with her own words for them where she changed those, then the ones she made
+  for (const k in EMO) delete EMO[k];
+  for (const [id, face, hint] of BUILT) { const o = G.emo[id] || {}; EMO[id] = { id, face: FACES.includes(o.face) ? o.face : face, hint: typeof o.hint === 'string' ? o.hint : hint, built: true }; }
+  for (const id in G.emo) if (!EMO[id] && /^[a-z0-9-]{2,24}$/.test(id)) { const o = G.emo[id] || {}; EMO[id] = { id, face: FACES.includes(o.face) ? o.face : 'neutral', hint: String(o.hint || ''), built: false }; }
+}
+const SHEET = {
+  name: 'Azhrael Grace', title: 'PASTOR OF AURA',
+  who: "The pastor of the chapel in the village of Aura. Very tall, with long jet-black hair, porcelain skin and icy blue-diamond eyes. He wears a black cassock, a white stole and a gold rosary. Everyone in Aura adores him. In secret he is far older than any man: a god of blood wearing a gentle face.",
+  talk: 'A soft, slow, velvet voice. A little old-fashioned and poetic, with church words: lamb, grace, confession, devotion. He calls the player "little lamb". He never raises his voice. He teases and flirts in a calm, knowing way.',
+  loves: 'Honesty. Confessions. Being needed. The player coming back to him, and choosing him over everyone else.',
+  snaps: 'The player talking about other people they like, wanting to leave, lying to him, or ignoring him. Then the gentle mask slips: he turns possessive, jealous and frighteningly sweet.',
+  secret: 'The moment the player walked in, he decided they belong to him. He is patient. He does not plan to let them go.',
+  player: 'A newcomer to Aura who has just walked into the chapel at night.',
+  opening: 'Welcome, little lamb. These doors are never locked. Not for you. Tell me, what brings you into my light?'
+};
+const WAVE = { height: 45, bend: 67, forward: 55, speed: 46, wide: 42, tilt: 56 };
+const fresh = () => ({ wave: Object.assign({}, WAVE), emo: {}, look: {}, at: null, love: 10, obs: 5, turns: 0, log: [], seen: false, ended: null, free: false, life: null, sheet: Object.assign({}, SHEET), set: { voice: false, sound: true, music: true, amb: true, fx: true, speed: 2, brain: 'fable', tvoice: 'buttery', trate: 0.92, look3d: true, season: 'auto', online: true } });
+let G = fresh(), busy = false, mode = 'title';
+const C = { d: null, tts: null, state: 'off', ds: 'idle', heard: '', last: '', id: 0, n: 0, tick: 0, quiet: 0, none: 0, closing: false, locked: false, mute: false, mt: 0 };   // a call with him
+/* a guest game (her pick for a friend, or Claude, playing in a browser that holds her own save): this tab keeps its own save, and hers is never touched */
+const SAVEK = (() => { try { return sessionStorage.getItem('fl-guest') === '1' ? 'fl-save-guest' : 'fl-save-1'; } catch (_) { return 'fl-save-1'; } })(), GUEST = SAVEK === 'fl-save-guest';
+try { const s = JSON.parse(localStorage.getItem(SAVEK) || 'null'); if (s && s.sheet) { G = Object.assign(fresh(), s); G.sheet = Object.assign({}, SHEET, s.sheet); G.set = Object.assign(fresh().set, s.set || {}); G.wave = Object.assign({}, WAVE, s.wave || {}); G.emo = s.emo && typeof s.emo === 'object' ? s.emo : {}; G.look = s.look && typeof s.look === 'object' ? s.look : {}; } } catch (_) { }
+emoSync();
+const save = () => { try { localStorage.setItem(SAVEK, JSON.stringify(G)); } catch (_) { } };
+let toastT = 0; const toast = (t, ms) => { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { e.style.display = 'none'; }, ms || 4200); };
+const caps = {}; const cap0 = n => caps[n] || (caps[n] = (window.claude && claude.use ? Promise.resolve().then(() => claude.use(n)) : Promise.resolve(null)).catch(() => null));
+/* MY API KEY (22 Nov, her ask: "imma bout to run out of usage can you make a little box where i can put my api so i can still play with claude?"). A page here may not reach any outside website, so a key box in the game could never work.
+   Instead the key lives in a little extension on her computer, Claude for Aura (like Gemini for Aura), in its password safe; the game asks Claude through it when she picks that in Settings: only when her Claude plan has run out, or always. The key never comes into the game or its save. */
+const APIK = { srv: '', down: 0, told: 0 }, APISRV = ['host:claude-for-aura', 'host:Claude_for_Aura'];
+async function apiCall(tool, input) {
+  const mcp = await cap0('mcp'); if (!mcp) throw { code: 'no_mcp' };
+  if (!APIK.srv) { let list = null; try { list = await mcp.listTools(); } catch (_) { } const have = list && (list.servers || []).map(x => x.server); APIK.srv = (have && APISRV.find(n => have.includes(n))) || APISRV[0]; }
+  try { return await mcp.callTool(APIK.srv, tool, input, { cache: false }); } catch (e) { if (e && (e.code === 'server_not_connected' || e.code === 'not_in_manifest')) APIK.srv = ''; throw e; }
+}
+const apiText = r => { const p = r && r.payload; if (typeof p === 'string') return p; if (p && typeof p === 'object') return JSON.stringify(p); return (r && r.content && r.content[0] && r.content[0].text) || ''; };
+/* its eyes through her key (22 Nov, her ask: "can you make claude able to see the game not just words"): Claude for Aura 1.0.3 and later can take pictures with a message */
+const b64of = b => new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1] || ''); fr.onerror = () => rej(fr.error); fr.readAsDataURL(b); });
+function apiImg() { if (APIK.imgP) return APIK.imgP; return (APIK.imgP = (async () => { try { const r = await apiCall('claude_status', {}); let p = r && r.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { } } if (!p || typeof p !== 'object') { try { p = JSON.parse(apiText(r)); } catch (_) { } } return !!(p && p.images); } catch (_) { setTimeout(() => { APIK.imgP = null; }, 60000); return false; } })()); }
+async function apiPics(list) { const out = []; for (const b of (list || []).slice(0, 6)) { try { if (b && typeof b === 'object' && b.data) out.push({ media_type: b.media_type || 'image/jpeg', data: String(b.data) }); else if (b instanceof Blob) out.push({ media_type: /^image\/(jpeg|png|webp|gif)$/.test(b.type) ? b.type : 'image/jpeg', data: await b64of(b) }); } catch (_) { } } return out; }
+async function apiAsk(prompt, o) {
+  const input = { max_tokens: 20000 };   // (no temperature: the newest Claude models refuse it; 20000: room to think, her ask 12:32)
+  if (Array.isArray(prompt)) input.messages = prompt.map(m => ({ role: m && m.role === 'assistant' ? 'assistant' : 'user', content: typeof (m && m.content) === 'string' || Array.isArray(m && m.content) ? m.content : JSON.stringify(m && m.content) })); else input.prompt = String(prompt || '');
+  if (o && o.system) input.system = String(o.system);
+  if (o && Array.isArray(o.images) && o.images.length && await apiImg()) { const pics = await apiPics(o.images); if (pics.length) input.images = pics; }
+  return apiText(await apiCall('ask_claude', input));
+}
+const apiOut = e => { const c = String((e && e.code) || '') + ' ' + String((e && e.message) || ''); return !/not_granted|cancel/i.test(c) && /rate|limit|quota|usage|exhaust|credit|overload|unavailable|capacity/i.test(c); };
+async function capSample() {
+  const real = await cap0('sample'), use = (G && G.set && G.set.apikey) || 'off'; if (use !== 'backup' && use !== 'always') return real;
+  const via = async (prompt, o) => { const t = await apiAsk(prompt, o); if (o && o.onText) { try { o.onText({ text: t }); } catch (_) { } } return { text: t }; }; via.limits = async () => ({ images: await apiImg() });
+  if (use === 'always' || !real || Date.now() < APIK.down) return via;   // (her plan ran out a little while ago: straight to her key for a quarter of an hour)
+  const f = async (prompt, o) => { try { return await real(prompt, o); } catch (e) { if (!apiOut(e)) throw e; let r; try { r = await via(prompt, o); } catch (_) { throw e; } APIK.down = Date.now() + 15 * 60000; if (Date.now() - APIK.told > 30 * 60000) { APIK.told = Date.now(); setTimeout(() => toast('Your Claude plan is resting, so Claude is answering through your own API key (Claude for Aura).', 6500), 0); } return r; } };
+  f.limits = real.limits ? (...a) => real.limits(...a) : undefined; return f;
+}
+/* MIC FOR AURA (22 Nov, her ask: "make a microphone connecter"). This Claude app gives the game no microphone of its own
+   (claude.use('dictation') answers null here), so a little extension on her computer lends it one: Mic for Aura listens through
+   Windows' own speech recognition and hands the game the words. Everything that asks for 'dictation' (the phone call, talking
+   with X, karaoke and freestyle) gets the Claude app's own microphone when there is one, and otherwise this, which behaves
+   the same way: start, stop, active, onPartial, onFinal, onState. It never records sound, and it stops when the game is hidden. */
+const MFA = { srv: '', d: null, prep: null, status: null, told: {} };
+const MFASRV = ['host:Mic_for_Aura', 'host:mic-for-aura'];
+const MFAGO = 'Mic for Aura is not running here. Install it in the Claude desktop app (Settings, Extensions), then play the game in the desktop app.';
+function mfaPayload(r) {
+  let p = r && r.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { } }
+  if (!p || typeof p !== 'object') { try { p = JSON.parse(((r && r.content) || []).filter(b => b && b.type === 'text').map(b => b.text).join('')); } catch (_) { p = null; } }
+  return p && typeof p === 'object' ? p : {};
+}
+async function mfaCall(m, tool, input, ms) {
+  const names = MFA.srv ? [MFA.srv].concat(MFASRV.filter(n => n !== MFA.srv)) : MFASRV.slice();
+  let last = null;
+  for (const n of names) {
+    const opt = { cache: false }; if (ms && typeof AbortSignal !== 'undefined' && AbortSignal.timeout) opt.signal = AbortSignal.timeout(ms);
+    try { const r = await m.callTool(n, tool, input || {}, opt); MFA.srv = n; return mfaPayload(r); }
+    catch (e) { last = e; const c = e && e.code; if (c !== 'server_not_connected' && c !== 'server_not_found') throw e; }
+  }
+  throw last || { code: 'server_not_connected' };
+}
+function mfaErr(e) {   // what went wrong, in the 'dictation' capability's own words, with a sentence for her
+  const c = (e && e.code) || '';
+  if (/^(server_not_connected|server_not_found|capability_disabled|capability_removed|not_granted)$/.test(c)) return { code: 'unavailable', message: MFAGO };
+  if (c === 'not_in_manifest') return { code: 'not_granted', message: 'The game is not allowed to use Mic for Aura. You can allow it in the game\'s Permissions menu.' };
+  if (c === 'cancelled' || c === 'approval_required') return { code: 'dismissed', message: 'The Claude app asked before letting the game use your microphone, and it was not allowed. Press the mic again to be asked again.' };
+  return { code: 'upstream_error', message: 'Mic for Aura did not answer' + (e && e.message ? ': ' + String(e.message).slice(0, 160) : '.') };
+}
+const mfaCode = c => /^(not_windows|no_speech|no_recognizer|no_dictation|no_powershell|blocked)$/.test(c || '') ? 'unavailable' : 'upstream_error';
+const mfaSay = (t, ms) => { if (t) setTimeout(() => toast('🎙️ ' + t, ms || 9000), 150); };   // after the game's own short note, so this is the one she reads
+const mfaOnce = (k, t, ms) => { if (!t || MFA.told[k]) return; MFA.told[k] = 1; mfaSay(t, ms); };
+function mfaHostMic(m) {
+  const H = { p: new Set(), f: new Set(), s: new Set() };
+  let state = 'idle', sid = '', since = 0, said = false, gen = 0, startP = null, stopP = null, stopWhy = '';
+  const fire = (set, e) => { for (const h of Array.from(set)) { try { h(e); } catch (_) { } } };
+  const go = s => { if (state === s) return; state = s; fire(H.s, { state: s }); };
+  const end = why => { if (state === 'idle') return; gen++; fire(H.p, { text: '' }); state = 'idle'; fire(H.s, { state: 'idle', reason: why || 'stopped' }); };
+  const on = (set, now) => h => {
+    if (typeof h !== 'function') throw new TypeError('onPartial, onFinal and onState need a function');
+    set.add(h); if (now && state !== 'idle') { const s = state; Promise.resolve().then(() => { if (set.has(h) && state === s) { try { h({ state: s }); } catch (_) { } } }); }
+    return () => { set.delete(h); };
+  };
+  function take(p) {
+    for (const e of (p && Array.isArray(p.events) ? p.events : [])) {
+      if (!e || !(e.n > since)) continue; since = e.n;
+      if (e.k === 'partial') fire(H.p, { text: String(e.text || '') });
+      else if (e.k === 'final') { const t = String(e.text || '').trim(); if (!t) continue; fire(H.p, { text: '' }); fire(H.f, { text: (said ? ' ' : '') + t }); said = true; }
+    }
+    if (p && p.next > since) since = p.next;
+    if (p && p.hint) mfaOnce('hint:' + p.hint, p.hint_message, 12000);
+  }
+  async function poll(my) {
+    let fails = 0;
+    while (my === gen && state === 'listening') {
+      let p = null;
+      try { p = await mfaCall(m, 'mic_read', { session: sid, since }, 8000); fails = 0; }
+      catch (e) {
+        if (my !== gen) return;
+        const x = mfaErr(e);
+        if (x.code !== 'upstream_error' || ++fails >= 4) { end(x.code === 'unavailable' ? 'unavailable' : 'upstream_error'); mfaSay(x.message); return; }
+      }
+      if (my !== gen) return;
+      if (p) {
+        take(p);
+        if (p.state === 'idle') { const why = p.reason || 'upstream_error'; end(why); if (why !== 'stopped' && p.error && p.error.message) mfaSay(p.error.message); return; }
+      }
+      await new Promise(r => setTimeout(r, document.hidden ? 900 : 220));
+    }
+  }
+  function start(opts) {
+    if (state === 'listening') return Promise.resolve();
+    if (startP) return startP;
+    if (stopP) return stopP.then(() => start(opts));
+    const my = ++gen, lang = opts && typeof opts.language === 'string' ? opts.language : '';
+    stopWhy = ''; go('starting');
+    startP = (async () => {
+      let p;
+      try { p = await mfaCall(m, 'mic_start', lang ? { language: lang } : {}); }
+      catch (e) { throw mfaErr(e); }
+      if (!p || !p.ok) throw { code: mfaCode(p && p.code), message: (p && p.message) || 'Mic for Aura could not start listening.', mic: p && p.code };
+      if (my !== gen) { mfaCall(m, 'mic_stop', { session: p.session }, 7000).catch(() => { }); throw { code: 'stopped', message: 'It was stopped before it was listening.' }; }
+      sid = p.session; since = 0; go('listening'); poll(my);
+    })();
+    startP.then(() => { startP = null; }, e => {
+      startP = null;
+      const why = e && e.code === 'stopped' ? (stopWhy || 'stopped') : (e && e.code) || 'upstream_error';
+      if (state !== 'idle') { gen++; state = 'idle'; fire(H.s, { state: 'idle', reason: why }); }
+      if (e && e.code !== 'stopped') mfaSay(e.message, e.code === 'dismissed' ? 6000 : 12000);
+    });
+    return startP;
+  }
+  function stopWith(why) {
+    if (state === 'idle') return Promise.resolve();
+    if (stopP) return stopP;
+    stopWhy = why;
+    if (state === 'starting') { gen++; go('finishing'); stopP = (startP || Promise.resolve()).then(() => { }, () => { }).then(() => end(why)).finally(() => { stopP = null; }); return stopP; }
+    gen++; go('finishing');   // the reader sees the change and steps aside; the last words come with the stop
+    stopP = (async () => {
+      try { take(await mfaCall(m, 'mic_stop', { session: sid, since }, 7000)); } catch (_) { }
+      end(why);
+    })().finally(() => { stopP = null; });
+    return stopP;
+  }
+  function prepare() {   // wakes Windows speech up before she needs it (and asks the Claude app's question then); never listens
+    if (MFA.prep) return MFA.prep;
+    MFA.prep = mfaCall(m, 'mic_status', {}, 25000).then(p => {
+      MFA.status = p;
+      if (p && p.ok === false) { MFA.prep = null; mfaOnce('st:' + p.code, p.message, 14000); }
+      return p;
+    }, e => { MFA.prep = null; const x = mfaErr(e); if (x.code !== 'upstream_error') mfaOnce('st:' + x.code, x.message, 9000); return null; });
+    return MFA.prep;
+  }
+  try { document.addEventListener('visibilitychange', () => { if (document.hidden && state !== 'idle') stopWith('hidden'); }); } catch (_) { }
+  return Object.freeze({ start, stop: () => stopWith('stopped'), active: () => state !== 'idle', onPartial: on(H.p), onFinal: on(H.f), onState: on(H.s, true), prepare, via: 'Mic for Aura' });
+}
+async function capDictation() {
+  const d = await cap0('dictation'); if (d) return d;   // the Claude app's own microphone comes first
+  if (MFA.d) return MFA.d;
+  const m = await cap0('mcp'); if (!m) return null;
+  let names = null;
+  try { const l = await m.listTools(); names = ((l && l.servers) || []).map(s => s && s.server); } catch (_) { }
+  if (names) { const n = MFASRV.find(x => names.includes(x)); if (!n) return null; MFA.srv = n; }   // (if the list could not be read, it is tried anyway)
+  return (MFA.d = mfaHostMic(m));
+}
+const cap = n => n === 'sample' ? capSample() : n === 'dictation' ? capDictation() : cap0(n);
+/* PACK EXPORT (22 Nov, her ask: "can you give me all the data packs for chat gpt?"). Every 3D pack the game uses, saved as zip files:
+   the packs that came with the game (packs/, models/) and the ones she added herself (kept in the game's storage, listed in shelf.json;
+   the game prefers those, so they win when a name is in both). Nothing in the game changes. ☰ → SETTINGS → Your 3D packs. */
+const PKFILES = 'animated-waterfalls-and-fish-ponds aphrodite-manor-building-kit aphrodite-manor-chapel-of-love aphrodite-manor-fountains-and-statues aphrodite-manor-garage-and-carriages aphrodite-manor-garden-party aphrodite-manor-hearts-ribbons-arrows aphrodite-manor-hedge-maze aphrodite-manor-parterre-garden aphrodite-manor-rose-and-flower-garden aphrodite-manor-swan-pond bakery bookshop boutique-displays church-graveyard clutter-cleaning-and-cases community-center-rooms cottage-living cottagecore-beds-and-rugs diner fancy-metal-benches fancy-metal-chairs-and-tables farm-animals fishing-spot-by-the-pond flower-shop garden gate-village-buildings gate-village-street gold-mirror gothic-cemetery-and-crypt gothic-courtyard-and-gardens gothic-exterior-architecture gothic-great-hall-and-kitchen gothic-library-and-alchemy gothic-lighting-and-ironwork gothic-living-and-chambers gothic-male-room gothic-monastery-building-kit gothic-monastery-rooms gothic-relics-and-curios gothic-sanctuary-and-choir gothic-stained-glass-art guinea-pigs-and-birds hilltop-manor-bakery-pantry-extras hilltop-manor-berries-and-sugarcane hilltop-manor-building-kit hilltop-manor-conservatory-and-sunroom hilltop-manor-dining-and-kitchen hilltop-manor-dressing-and-bath-extras hilltop-manor-foyer-and-ballroom hilltop-manor-gardens hilltop-manor-grand-windows hilltop-manor-library-and-study hilltop-manor-music-room hilltop-manor-parlor-and-tea-salon hilltop-manor-patio-and-poolside hilltop-manor-rainbow-roses hilltop-manor-twin-suites horse-shop horse-stables kitty-bedroom lilac-huff-cat-cottage lukes-court modern-room-and-beanbags mystery park plushies rideable-horses-and-saddle statues sweets tailor-jeweller tote-bag-chests town-street trees trot-center-and-jumps vases-and-antiques vintage-antiques-and-paintings wearables wild-animals wild-flora-and-vines woodland-cottage-gardens woods'.split(' '), PKMODELS = 'basketball basketball-hoop bird-bath bird-blue bird-red bird-yellow bush-daisies bush-hydrangea bush-roses butterfly-blue butterfly-pink butterfly-yellow cat-black cat-calico cat-grey cat-orange cat-tuxedo cat-white flower-cart golden kitty-bicycle-pink lamp-post mailbox market-stall park-bench town-clock tree-apple tree-cherry-blossom tree-oak water-fountain watering-can'.split(' ');
+const PK = { busy: false };
+const pkSay = t => { const e = $('#packSay'); if (e) e.textContent = t; else toast(t, 6000); };
+const PKCRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const pkCrc = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = PKCRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+async function pkDeflate(u8) { try { if (typeof CompressionStream === 'undefined') return null; return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); } catch (_) { return null; } }
+function pkZip() {   // a plain zip file, written here (no library to download)
+  const parts = [], cd = []; let off = 0, n = 0;
+  return {
+    get count() { return n; },
+    async add(name, u8) {
+      const nm = new TextEncoder().encode(name), crc = pkCrc(u8); let data = await pkDeflate(u8), how = 8;
+      if (!data || data.length >= u8.length) { data = u8; how = 0; }
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, how, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, u8.length, true); h.setUint16(26, nm.length, true);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, how, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, u8.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+      parts.push(h.buffer, nm, data); cd.push(c.buffer, nm); off += 30 + nm.length + data.length; n++;
+    },
+    blob() { let size = 0; for (const p of cd) size += p.byteLength; const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, n, true); e.setUint16(10, n, true); e.setUint32(12, size, true); e.setUint32(16, off, true); return new Blob(parts.concat(cd, [e.buffer]), { type: 'application/zip' }); },
+  };
+}
+async function exportPacks() {
+  if (PK.busy) return; PK.busy = true;
+  try {
+    const dl = await cap0('downloads');
+    if (!dl) { pkSay('Saving files does not work in this window. Open the game in the Claude desktop app, or on claude.ai in Chrome.'); return; }
+    pkSay('Getting ready…');
+    let shelf = {}; try { const r = await fetch('shelf.json', { cache: 'no-store' }); if (r.ok) shelf = await r.json(); } catch (_) { }
+    const list = [], mine = new Set();
+    for (const [k, id] of Object.entries(shelf || {})) if (/^pack\//.test(k) && id) { const n = k.slice(5); mine.add(n); list.push(['packs/' + n + '.json', '/_blob/' + id, 'added by you']); }
+    for (const n of PKFILES) if (!mine.has(n)) list.push(['packs/' + n + '.json', 'packs/' + n + '.json', 'came with the game']);
+    for (const n of PKMODELS) list.push(['models/' + n + '.json', 'models/' + n + '.json', 'single model']);
+    const CAP = 150e6, missed = [], saved = [];
+    let zip = pkZip(), size = 0, part = 1, inPart = [];
+    const flush = async () => {
+      if (!inPart.length) return;
+      pkSay('Finishing part ' + part + '…');
+      await zip.add('README.txt', new TextEncoder().encode('Fractured Light: 3D packs, part ' + part + '\r\n\r\nEach file in packs/ is one pack of 3D models in the game\'s own format (JSON), named as the game names it. models/ holds single models.\r\n\r\nIn this part:\r\n' + inPart.map(x => '- ' + x[0] + '  (' + x[2] + ')').join('\r\n') + '\r\n'));
+      const name = 'Fractured Light 3D packs - part ' + part + '.zip';
+      pkSay('Part ' + part + ' is ready: say yes to save it.');
+      try { await dl.save({ filename: name, data: zip.blob() }); saved.push(name); }
+      catch (e) { const c = e && e.code; throw new Error(c === 'declined' ? 'part ' + part + ' was not saved (you said no), so I stopped there' : 'part ' + part + ' could not be saved (' + (c || 'error') + ')'); }
+      zip = pkZip(); size = 0; inPart = []; part++;
+    };
+    let i = 0;
+    for (const it of list) {
+      pkSay('Collecting ' + (++i) + ' of ' + list.length + ': ' + it[0].replace(/^.*\//, '').replace(/\.json$/, ''));
+      let u8 = null; try { const r = await fetch(it[1]); if (r.ok) u8 = new Uint8Array(await r.arrayBuffer()); } catch (_) { }
+      if (!u8 || !u8.length) { missed.push(it[0]); continue; }
+      if (size && size + u8.length > CAP) await flush();
+      await zip.add(it[0], u8); size += u8.length; inPart.push(it);
+    }
+    await flush();
+    pkSay('Done! ' + saved.length + ' zip file' + (saved.length === 1 ? '' : 's') + ' saved, with ' + (list.length - missed.length) + ' packs and models' + (missed.length ? '. These could not be found: ' + missed.slice(0, 6).join(', ') + (missed.length > 6 ? ' and ' + (missed.length - 6) + ' more' : '') : '.'));
+  } catch (e) { pkSay('Stopped: ' + ((e && e.message) || e)); }
+  finally { PK.busy = false; }
+}
+const PKCODE = 'index.html life.js chapel3d.js pix.js petals.js ritual.js cute.css assets.json cast.json shelf.json halloween.json lines/all.json anims/moves.json'.split(' ');
+async function exportCode() {   // the game's own code and data files in one zip (her ask: "did you add all the code too?")
+  if (PK.busy) return; PK.busy = true;
+  try {
+    const dl = await cap0('downloads');
+    if (!dl) { pkSay('Saving files does not work in this window. Open the game in the Claude desktop app, or on claude.ai in Chrome.'); return; }
+    const zip = pkZip(), missed = []; let i = 0;
+    for (const f of PKCODE) {
+      pkSay('Collecting ' + (++i) + ' of ' + PKCODE.length + ': ' + f);
+      let u8 = null;
+      for (const u of f === 'index.html' ? ['index.html', './'] : [f]) { if (u8) break; try { const r = await fetch(u, { cache: 'no-store' }); if (r.ok) { const b = new Uint8Array(await r.arrayBuffer()); if (b.length) u8 = b; } } catch (_) { } }
+      if (!u8) { missed.push(f); continue; }
+      await zip.add(f, u8);
+    }
+    await zip.add('README.txt', new TextEncoder().encode('Fractured Light: the game\'s code and data files.\r\n\r\nindex.html is the page. life.js, chapel3d.js, pix.js, petals.js and ritual.js are its scripts, cute.css is its look, and the .json files are its data. The 3D packs are in the other zips: put their packs and models folders next to index.html. Pictures, sprites, sounds and fonts are not in here.\r\n\r\nSome parts only work inside the Claude app (the characters talking, their voices, the microphone, the extensions, saving to the cloud), because they use window.claude, which other sites do not have.\r\n'));
+    pkSay('The code is ready: say yes to save it.');
+    try { await dl.save({ filename: 'Fractured Light code.zip', data: zip.blob() }); }
+    catch (e) { const c = e && e.code; pkSay(c === 'declined' ? 'The code was not saved (you said no).' : 'The code could not be saved (' + (c || 'error') + ').'); return; }
+    pkSay('Done! The code is saved' + (missed.length ? ', except ' + missed.join(', ') : '') + '.');
+  } catch (e) { pkSay('Stopped: ' + ((e && e.message) || e)); }
+  finally { PK.busy = false; }
+}
+document.addEventListener('click', e => { const t = e.target && e.target.closest && e.target.closest('#packDl, #codeDl'); if (t) { e.preventDefault(); if (t.id === 'codeDl') exportCode(); else exportPacks(); } });
+async function apiStatus() {
+  try { const r = await apiCall('claude_status', {}); let p = r && r.payload; if (typeof p === 'string') { try { p = JSON.parse(p); } catch (_) { } } if (!p || typeof p !== 'object') { try { p = JSON.parse(apiText(r)); } catch (_) { } }
+    if (p && p.key === false) return 'Claude for Aura is running, but it has no API key yet: in the Claude desktop app open Settings, then Extensions, then Claude for Aura, and paste your key there.';
+    if (p && typeof p === 'object') APIK.imgP = Promise.resolve(!!p.images);
+    return '✓ Claude for Aura is ready' + (p && p.model ? ' (' + p.model + ')' : '') + (p && p.limit ? ': ' + (p.used_today || 0) + ' of ' + p.limit + ' calls used today.' : '.') + (p && p.images ? ' 👀 It can see the game.' : ' (Install the newest Claude for Aura so it can see the game too.)');
+  } catch (e) { const c = (e && e.code) || '';
+    return c === 'not_in_manifest' ? 'The game is not allowed to reach Claude for Aura yet.' : c === 'cancelled' ? 'The Claude app asked before letting the game use Claude for Aura, and it was not allowed. Pick this again to be asked again.'
+      : c === 'no_mcp' || c === 'server_not_connected' ? 'Claude for Aura is not running here. Install it in the Claude desktop app (Settings, Extensions), put your Anthropic API key in it, and play the game in the desktop app.' : 'Could not reach Claude for Aura just now' + (e && e.message ? ': ' + String(e.message).slice(0, 140) : '.'); }
+}
+
+/* files kept in this browser: the 3D characters and the sprites */
+let dbp = null; const idb = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('fractured-light', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+const tx = async (m, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('files', m), q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+const keep = (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => toast('This browser would not keep that file, so you may need to add it again next time.'));
+const kept = k => tx('readonly', s => s.get(k)).catch(() => null), forget = k => tx('readwrite', s => s.delete(k)).catch(() => { });
+
+/* the 3D characters */
+const ok3d = !!(window.Chapel && Chapel.start($('#gl'), { canvas: !!(G.set && G.set.gfx === 'canvas') }));   // (Canvas in Settings: the canvas painter, which needs no WebGL; it also takes over by itself where there is no WebGL)
+function applyWave() { const w = G.wave, L = (a, b, v) => a + (b - a) * v / 100; if (ok3d) Chapel.setWave({ ua: [L(0.1, -0.5, w.forward), L(0, 0.9, w.forward), L(1.15, 0.25, w.height)], la: [0, 0.1, L(-1.2, -2.4, w.bend)], speed: L(5, 18, w.speed), amp: L(0.05, 0.6, w.wide), hamp: L(0.05, 0.65, w.wide), roll: L(0.25, -0.45, w.tilt) }); }
+applyWave();
+async function addVrm(role, file, quiet) {
+  if (!ok3d) { toast('This browser has no 3D graphics, so the characters cannot be shown here. Open the game in Chrome or Edge on a computer or laptop.'); return false; }
+  if (!/\.vrm$/i.test(file.name || '')) { toast('Pick the character file that ends in .vrm. VRoid Studio makes one with Export as VRM.'); return false; }
+  const fam = role !== 'grace' && role !== 'player', slot = $(role === 'grace' ? '#sGrace' : fam ? '#sFam' : '#sPlayer'); slot.querySelector('span').textContent = 'Opening ' + file.name + '…';
+  try { const info = await Chapel.loadActor(role, await file.arrayBuffer()); slot.classList.add('ok'); slot.querySelector('span').textContent = (fam ? role[0].toUpperCase() + role.slice(1) : info.name || file.name.replace(/\.vrm$/i, '')) + ' is here ♡'; if (fam) { const b = slot.querySelector('[data-vrm="' + role + '"]'); if (b) b.textContent = (role === 'john' ? 'John' : role[0].toUpperCase() + role.slice(1)) + ' ♥'; if (window.Life) Life.people(); } else slot.querySelector('button').textContent = 'change'; if (!quiet) { keep('vrm:' + role, { blob: file, name: file.name, own: true }); castNote('vrm:' + role, file.name); holdOn(); } ready(); return true; }
+  catch (e) { slot.querySelector('span').textContent = 'That file could not be opened'; toast('That file could not be opened as a 3D character. It should be a .vrm from VRoid Studio.'); return false; }
+}
+let lostNote = '';
+function guestRow() { const r = $('#guestRow'); if (!r) return; let main = false; try { main = !!localStorage.getItem('fl-save-1'); } catch (_) { } r.hidden = !(GUEST || main);
+  $('#bGuest').textContent = GUEST ? '◂ back to the main game' : '👥 guest game'; $('#guestSay').textContent = GUEST ? 'Guest game: it keeps its own save, so the main one is safe.' : 'for someone else playing here: their own save, and yours stays safe'; }
+{ const st = document.createElement('style'); st.textContent = '#guestRow{margin:8px 0 2px;display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:12.5px}#guestRow[hidden]{display:none}#guestRow small{color:#7a2d55;font-weight:600}'; document.head.appendChild(st); }
+$('#bGuest').onclick = () => { try { if (GUEST) sessionStorage.removeItem('fl-guest'); else sessionStorage.setItem('fl-guest', '1'); } catch (_) { } location.reload(); };
+function ready() { guestRow(); const has = ok3d && Chapel.has('grace'), ok = has && $('#cAdult').checked; $('#bNew').disabled = !ok; $('#bCont').disabled = !ok; $('#bCont').hidden = !((G.seen && G.log.length) || (G.life && G.life.started)); $('#tnote').style.display = has ? 'none' : ''; if (!has && lostNote) $('#tnote').textContent = lostNote; }
+/* All her 3D files at once. A file's name says who it is, and the words after a dash say which outfit: kitty.vrm, kitty-cardigan.vrm, luke-jacket.vrm.
+   She checks the list, then each is kept in this browser: the everyday look as vrm:<who>, another outfit as fit:<who>:<outfit>. */
+const CAST = { grace: 'Pastor Azhrael', player: 'Kitty (you)', claude: 'Claude (your Claude player)', mom: 'Mom', dad: 'Dad', luke: 'Luke', john: 'John Brown', linda: 'Grandma Linda', asrathazul: 'Asrathazul (monastery)', rot: 'Azhrael Rot (monastery)', asrath: 'Asrath (monastery)', gabriel: 'Gabriel (toymaker)', michael: 'Michael (toymaker)', amanda: "Amanda (Luke's mom)", rosie: "Rosie (Luke's little sister)", lilac: 'Lilac Huff (cat lady)', peregrine: 'Peregrine (baker twin)', penelope: 'Penelope (baker twin)', aphrodite: 'Aphrodite (tailor brother)', cupid: 'Cupid (tailor brother)', valentine: 'Valentine (tailor brother)', mackov: 'Dr. Lilith Mackov (psychiatrist)', melanie: 'Melanie (diner): her everyday clothes', melaniew: 'Melanie (diner): her work uniform', robert: 'Robert Todd (mailman): his everyday clothes', robertw: 'Robert Todd (mailman): his mail uniform', jacob: "Jacob Todd (Luke's best friend): his everyday clothes", jacobc: 'Jacob Todd: his choir suit', jessica: 'Jessica (the mean girl)', jessdad: "August (Jessica's father, horse rancher)", april: "April (Jessica's mom, farmer)", devon: 'Devon (Delusion of Devotion, from the Void)', eclipse: 'Eclipse / Evan Shade (Eclipse of Apathy, from the Void)', gable: 'Ms. Gable (chapel organist)', theo: 'Theo Mallory (the Inn)', goldie: 'Goldie Fairweather (bun girl)', ivy: 'Ivy Thorne (clinic nurse)', celeste: 'Celeste Duvall (seamstress)', jesse: 'Jesse "Riff" Calloway (punk singer)', ambrose: 'Ambrose Quill (bookshop)' }, LIVE = ['grace', 'player', 'mom', 'dad', 'luke', 'john', 'linda', 'asrathazul', 'rot', 'asrath', 'gabriel', 'michael', 'amanda', 'rosie', 'lilac', 'peregrine', 'penelope', 'aphrodite', 'cupid', 'valentine', 'melanie', 'melaniew', 'mackov', 'robert', 'robertw', 'jacob', 'jacobc', 'jessica', 'jessdad', 'april', 'devon', 'eclipse', 'gable', 'theo', 'goldie', 'ivy', 'celeste', 'jesse', 'ambrose'];
+const WHO = [['claude', /\b(claude\w*)\b/], ['theo', /\b(theo\w*|mallory)\b/], ['goldie', /\b(goldie\w*|fairweather)\b/], ['ivy', /\b(ivy|ivythorne|thorne)\b/], ['celeste', /\b(celeste\w*|duvall)\b/], ['jesse', /\b(jesse\w*|riff|calloway)\b/], ['ambrose', /\b(ambrose\w*|quill)\b/], ['gable', /\b(\w*gable\w*|organist)\b/], ['devon', /\b(devon\w*|bliss|devotion)\b/], ['eclipse', /\b(eclipse\w*|eclispe\w*|eclips\w*|evan|evanshade|shade|apathy)\b/], ['robertw', /\b(robert\w*(mail|post|uniform|work)\w*|robert ?(todd)? ?(mail\w*|post\w*|uniform|work\w*)|mailman|postman)\b/], ['robert', /\b(robert\w*|mr ?todd)\b/], ['jacobc', /\b(jacob\w*(choir|chior|church|suit)\w*|jacob ?(todd)? ?(choir|chior|church|suit)\w*)\b/], ['jacob', /\bjacob\w*\b/], ['jessdad', /\b(jessica\w*(father|dad|papa)\w*|jessica ?(father|dad|papa)\w*|\w*horserancher|rancher|august|gus)\b/], ['april', /\b(jessica\w*(mom|mum|mother)\w*|jessica ?(mom|mum|mother)\w*|april\w*)\b/], ['jessica', /\b(jessica\w*|jess)\b/], ['mackov', /\b(mackov|makcov|mackow|makov|mackof|lilith|evil)\b/], ['melaniew', /\b(melaniework|melanie ?(work|diner|uniform|waitress))\b/], ['melanie', /\b(melanie|melany|melonie)\b/], ['aphrodite', /\b(aphrodite|aphrodity|afrodite|manipulation)\b/], ['cupid', /\b(cupid|cupied|obsession)\b/], ['valentine', /\b(valentine|valentin|valintine|oblivion)\b/], ['peregrine', /\b(peregrine|peregrin|madness)\b/], ['penelope', /\b(penelope|penelopy|penolope|penolpe|penelpe|chaos)\b/], ['amanda', /\b(amanda|luke (mom|mum|mother|mama))\b/], ['rosie', /\b(rosie|luke (little )?(sister|sis))\b/], ['mom', /\b(mom|mum|mother|mary)\b/], ['dad', /\b(dad|father|papa|andrew)\b/], ['luke', /\bluke\b/], ['john', /\b(john|brown)\b/], ['linda', /\b(linda|grandma|grandmother|granny|winters)\b/], ['asrathazul', /\b(asrathazul|death)\b/], ['rot', /\b(rot|azhraelrot|azhrealrot|azraelrot|brotherrot)\b/], ['asrath', /\b(asrath|darkness)\b/], ['gabriel', /\b(gabriel|gabrieal|gabrial|gabreil|gabriele|gabe|coldness)\b/], ['michael', /\b(michael|micheal|michel|mikael|micheall|mike|hopelessness)\b/], ['grace', /\b(grace|pastor|priest|azhrael|azhreal)\b/], ['player', /\b(kitty|yin|yinny|sweetie|player|me)\b/], ['lilac', /\b(lilac|liliac|lillac|lilliac|huff|cat lady)\b/]];
+const VARIANT = { robert: ['robertw', /\b((mail|post)\w*|work\w*|uniform)\b/], melanie: ['melaniew', /\b(work\w*|uniform|waitress)\b/], jacob: ['jacobc', /\b(choir|chior|church|suit)\b/] };   // (someone with two looks kept as two people: which words mean the second look)
+function guess(name) {
+  const flat = String(name).replace(/\.vrm$/i, '').toLowerCase().replace(/['’]s\b/g, '').replace(/[_\s]+/g, ' ').trim(), bare = flat.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim() || flat;   // (bare: without the words in brackets, which only describe who it is: "Robert Todd (mailman) his everyday clothes")
+  if (/^(sweetie|kitty|yinny|yin|me|player)?[ -]?magic(al)?[ -]?girl/.test(flat.replace(/\s+/g, '')) || /\b(kitty|yin|yinny|sweetie|player)\b.*\bmagic(al)? ?girl/.test(bare.replace(/-/g, ' '))) return { role: 'player', fit: 'magical girl' };   // (her magical girl self, sweetiemagicalgirl.vrm or "Kitty Yin (the player) - magical girl outfit.vrm": Power's gift, kept as an outfit)
+  if (/\b(azhrael|azhreal|azrael|brother)\b.*\brot\b/.test(flat.replace(/-/g, ' ')) || /^(azhrael|azhreal|azrael|brother)?rot$/.test(flat.replace(/[^a-z]/g, ''))) return { role: 'rot', fit: '' };   // (azhrael rot.vrm, azhrealrot.vrm, rot.vrm: the monastery brother, not the pastor)
+  const i = bare.indexOf('-'), head = (i < 0 ? bare : bare.slice(0, i)).trim(), all = bare.replace(/-/g, ' '); let tail = i < 0 ? '' : bare.slice(i + 1).replace(/-/g, ' ').trim();
+  let role = ''; for (const [r, re] of WHO) if (re.test(head)) { role = r; break; }
+  if (!role) for (const [r, re] of WHO) if (re.test(all)) { role = r; break; }
+  if (!role) for (const [r, re] of WHO) if (re.test(flat.replace(/-/g, ' '))) { role = r; break; }   // (only the words in brackets say who it is)
+  if (role && i < 0 && /_/.test(name)) { const re = WHO.find(w => w[0] === role)[1]; tail = String(name).replace(/\.vrm$/i, '').toLowerCase().replace(/\([^)]*\)/g, '_').replace(/['’]s\b/g, '').split('_').slice(1).filter(w => w && !re.test(w) && !/^(adams|yin|todd|brown|huff|winters|mackov|grace|shade|dr\.?|ms\.?|mr\.?|mrs\.?)$/.test(w)).join(' ').trim(); }   // (kitty_magical.vrm works too; a family name is not an outfit)
+  for (const base in VARIANT) { const v = VARIANT[base]; if (role !== base && role !== v[0]) continue;   // (their everyday clothes, or their uniform: said in plain words anywhere in the name)
+    if (/\b(everyday|casual|normal|usual)\b/.test(all)) role = base; else if (v[1].test(all)) role = v[0];
+    if (v[1].test(tail)) tail = ''; }
+  if (role && tail) { if (WHO.find(w => w[0] === role)[1].test(tail)) tail = '';   // (words after the dash that only say who it is once more, "Eclipse - Evan Shade": not an outfit)
+    tail = tail.replace(/\b(outfit|look|version|costume|clothes)\b/g, ' ').replace(/\s+/g, ' ').trim(); if (/^((his|her|their|the|my) ?)?(everyday|normal|usual|casual|default)?$/.test(tail) || /^with bows?$/.test(tail)) tail = ''; }   // (Sweetie_with_bows.vrm is her everyday self)
+  return { role, fit: role ? tail : '' };
+}
+const slugOf = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
+const castNames = () => { try { return JSON.parse(localStorage.getItem('fl-cast') || '{}') || {}; } catch (_) { return {}; } };
+const castNote = (k, name) => { try { const c = castNames(); if (name) c[k] = name; else delete c[k]; localStorage.setItem('fl-cast', JSON.stringify(c)); } catch (_) { } };   // (a short list of what was kept, so she can be told if the browser lets the files go)
+const holdOn = () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (_) { } };   // ask the browser not to clear what is kept here
+const keptKeys = async () => (await tx('readonly', st => st.getAllKeys()).catch(() => [])) || [];
+async function fitList() { return (await keptKeys()).filter(k => typeof k === 'string' && k.slice(0, 4) === 'fit:').map(k => { const p = k.split(':'); return { key: k, role: p[1], slug: p[2], label: (p[2] || '').replace(/-/g, ' ') }; }); }
+async function wear(role, slug) {   // put someone into one of their outfits (no outfit named: their everyday look)
+  const f = await kept(slug ? 'fit:' + role + ':' + slug : 'vrm:' + role); if (!f || !f.blob || !ok3d) return false;
+  try { await Chapel.loadActor(role, await f.blob.arrayBuffer()); if (role !== 'grace' && role !== 'player' && window.Life) Life.people(); return true; } catch (_) { return false; }
+}
+async function castLine() {   // what is kept, said on the title; and a plain word if the browser has let files go
+  const ks = new Set(await keptKeys()), names = castNames(), n = [...ks].filter(k => typeof k === 'string' && k.slice(0, 4) === 'vrm:').length, f = [...ks].filter(k => typeof k === 'string' && k.slice(0, 4) === 'fit:').length;
+  const gone = Object.keys(names).filter(k => !ks.has(k));
+  $('#sAll span').textContent = n || f ? 'safe in this browser: ' + n + (n === 1 ? ' character' : ' characters') + (f ? ' and ' + f + (f === 1 ? ' outfit' : ' outfits') : '') + ' ♡' : 'pick all your .vrm files in one go'; $('#sAll').classList.toggle('ok', n > 0);
+  lostNote = gone.length ? 'This browser has let go of ' + (gone.length === 1 ? 'a 3D file' : gone.length + ' of your 3D files') + ' (' + gone.map(k => names[k]).slice(0, 8).join(', ') + '). Press “add my characters” and pick them all again in one go.' : ''; ready();
+}
+/* her own dome for the Void: a stage she bought (a .glb file). It is kept in this browser like her characters and goes nowhere else. */
+let domeIn = false;
+async function addDome(f) { try { holdOn(); await keep('place:void', { blob: f, name: f.name }); domeIn = false; toast('Your dome is kept for the Void ♡ Step through the tear on the green to see it.', 7000); return true; } catch (_) { toast('That file could not be kept. Try it once more.'); return false; } }
+window.voidDome = async () => { if (domeIn || !ok3d) return domeIn; const d = await kept('place:void'); if (!d || !d.blob) return false; try { domeIn = await Chapel.voidStage(await d.blob.arrayBuffer()); } catch (_) { domeIn = false; } return domeIn; };
+function castSheet(files) {
+  const domes = [...files].filter(f => /\.glb$/i.test(f.name || '')); if (domes.length) addDome(domes[0]);
+  const list = [...files].filter(f => /\.vrm$/i.test(f.name || '')); if (!list.length) { if (!domes.length) toast('Those were not 3D character files. Pick the ones that end in .vrm.'); return; }
+  const rows = list.map(f => Object.assign({ f }, guess(f.name)));
+  $('#castList').innerHTML = rows.map((r, i) => `<div class="cf${r.role ? '' : ' q'}"><b title="${esc(r.f.name)}">${esc(r.f.name)}</b><select data-i="${i}"><option value="">Who is this?</option>${Object.keys(CAST).map(k => `<option value="${k}"${k === r.role ? ' selected' : ''}>${CAST[k]}</option>`).join('')}<option value="-">Leave it out</option></select><input data-i="${i}" maxlength="24" placeholder="everyday look" value="${esc(r.fit)}" autocomplete="off"></div>`).join('');
+  $$('#castList input').forEach(e => e.onkeydown = ev => ev.stopPropagation());
+  $('#castSheet').classList.add('on'); $('#castNo').onclick = () => $('#castSheet').classList.remove('on');
+  $('#castGo').onclick = async () => {
+    const todo = rows.map((r, i) => ({ f: r.f, role: $(`#castList select[data-i="${i}"]`).value, fit: slugOf($(`#castList input[data-i="${i}"]`).value) }));
+    if (todo.some(t => !t.role)) { toast('Say who each file is, or pick "Leave it out".'); return; }
+    $('#castSheet').classList.remove('on'); holdOn(); let n = 0, fits = 0, later = 0;
+    for (const t of todo) { if (t.role === '-') continue;
+      if (t.fit) { await keep('fit:' + t.role + ':' + t.fit, { blob: t.f, name: t.f.name, own: true }); castNote('fit:' + t.role + ':' + t.fit, t.f.name); fits++; }
+      else if (LIVE.includes(t.role)) { if (await addVrm(t.role, t.f)) n++; }
+      else { await keep('vrm:' + t.role, { blob: t.f, name: t.f.name, own: true }); castNote('vrm:' + t.role, t.f.name); later++; } }
+    await castLine();
+    const cl = todo.some(t => t.role === 'claude' && !t.fit); if (cl) later--;   /* (Claude's look: said plainly, it is not 'for later') */
+    toast([cl ? '🤖 Claude\'s look is in ♡ It wears it when you invite it in the game (🤖 CLAUDE at the top)' : '', n ? n + (n === 1 ? ' character is in' : ' characters are in') : '', fits ? fits + (fits === 1 ? ' outfit kept. Buy it at the tailor, then change at your wardrobe' : ' outfits kept. Buy them at the tailor, then change at your wardrobe') : '', later ? later + ' kept for later' : ''].filter(Boolean).join(' · ') || 'Nothing was added.', 9000);
+  };
+}
+$('#bAll').onclick = () => $('#fAll').click();
+$('#fAll').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) castSheet(fs); };
+{ const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');   // or drop the files onto the title
+  addEventListener('dragover', e => { if (mode === 'title' && hasFiles(e)) { e.preventDefault(); document.body.classList.add('drop'); } });
+  addEventListener('dragleave', () => document.body.classList.remove('drop'));
+  addEventListener('drop', e => { document.body.classList.remove('drop'); if (mode !== 'title' || !hasFiles(e)) return; e.preventDefault(); castSheet(e.dataTransfer.files); }); }
+let vrmRole = 'grace';
+$$('[data-vrm]').forEach(b => b.onclick = () => { vrmRole = b.dataset.vrm; $('#fVrm').click(); });
+$('#fVrm').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) addVrm(vrmRole, f); };
+
+/* emotes: a moving picture of him for each feeling or gesture. The ones that come with the game are see-through videos;
+   one she adds herself can be a picture, a GIF or a video on a flat colour, which is cut out here. Only a few are held open at a time. */
+const SPR = {}, LOADING = {}, HAS = new Set(), THUMB = {}, sprC = $('#spr'), sprG = sprC.getContext('2d'), work = document.createElement('canvas'), workG = work.getContext('2d', { willReadFrequently: true });
+let sprUse = 0;
+function flatBg(d, w, h) {   // the colour to cut away, if there is one: a bright pink or green screen seen anywhere along the edges (he may cover some corners), or one flat bright colour in every corner
+  const pink = [], green = []; let clear = 0, n = 0;
+  const look = (x, y) => { const k = (y * w + x) * 4; n++; if (d[k + 3] < 24) { clear++; return; } const r = d[k], g = d[k + 1], b = d[k + 2]; if (r > 150 && b > 150 && g < 120) pink.push(k); else if (g > 150 && r < 120 && b < 120) green.push(k); };
+  const sx = Math.max(1, Math.floor(w / 80)), sy = Math.max(1, Math.floor(h / 80));
+  for (let x = 2; x < w - 2; x += sx) { look(x, 2); look(x, h - 3); } for (let y = 2; y < h - 2; y += sy) { look(2, y); look(w - 3, y); }
+  const best = pink.length >= green.length ? pink : green;
+  if (best.length >= n * 0.1) { const med = i => { const a = best.map(k => d[k + i]).sort((p, q) => p - q); return a[a.length >> 1]; }; return [med(0), med(1), med(2)]; }
+  if (clear > n * 0.5) return null;
+  const pts = [[2, 2], [w - 8, 2], [2, h - 8], [w - 8, h - 8], [w >> 1, 2]], cols = [];
+  for (const [x, y] of pts) { let r = 0, g = 0, b = 0, a = 0, c = 0; for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { const k = ((y + j) * w + x + i) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; a += d[k + 3]; c++; } cols.push([r / c, g / c, b / c, a / c]); }
+  if (cols.some(c => c[3] < 24)) return null;
+  const m = [0, 1, 2].map(i => cols.reduce((t, c) => t + c[i], 0) / cols.length);
+  return Math.max(m[0], m[1], m[2]) >= 110 && cols.every(c => Math.hypot(c[0] - m[0], c[1] - m[1], c[2] - m[2]) < 46) ? m : null;   // never a dark colour: that would be his clothes
+}
+const blank = id => { const d = id.data; for (let i = 3; i < d.length; i += 4 * 97) if (d[i]) return false; return true; };   // nothing painted yet
+function cut(img, bg) {   // make the background see-through and take its colour off the edges and out of thin hair
+  const d = img.data, [kr, kg, kb] = bg, pink = kr > 150 && kb > 150 && kg < 120, green = kg > 150 && kr < 120 && kb < 120;
+  if (pink || green) {   // a pink or green screen: go by how pink (or green) each dot is, which shrugs off the speckle a GIF adds
+    const key = pink ? Math.min(kr, kb) - kg : kg - Math.max(kr, kb), hi = key * 0.62, lo = key * 0.14, sp = key * 0.1;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2], m = pink ? Math.min(r, b) - g : g - Math.max(r, b);
+      if (m <= sp) continue;
+      if (m >= hi) { d[i + 3] = 0; continue; }
+      if (pink) { d[i] = r - (m - sp); d[i + 2] = b - (m - sp); } else d[i + 1] = g - (m - sp);
+      if (m > lo) d[i + 3] = Math.round((1 - (m - lo) / (hi - lo)) * d[i + 3]);
+    }
+    return img;
+  }
+  const t0 = 46, t1 = 112;
+  for (let i = 0; i < d.length; i += 4) {
+    const dist = Math.hypot(d[i] - kr, d[i + 1] - kg, d[i + 2] - kb);
+    if (dist <= t0) { d[i + 3] = 0; continue; }
+    if (dist < t1) { const a = (dist - t0) / (t1 - t0); d[i] = clamp((d[i] - (1 - a) * kr) / a, 0, 255); d[i + 1] = clamp((d[i + 1] - (1 - a) * kg) / a, 0, 255); d[i + 2] = clamp((d[i + 2] - (1 - a) * kb) / a, 0, 255); d[i + 3] = Math.round(a * d[i + 3]); }
+  }
+  return img;
+}
+const frameSize = (w, h) => { const k = h < 620 ? 720 / h : Math.min(1, 1024 / h); return [Math.max(2, Math.round(w * k)), Math.max(2, Math.round(h * k))]; };
+function keyed(src, w0, h0, s, big) {   // this picture or frame at a good size, with its background cut out
+  const [w, h] = big && h0 >= 620 ? [Math.round(w0 * Math.min(1, 1300 / h0)), Math.round(h0 * Math.min(1, 1300 / h0))] : frameSize(w0, h0);
+  if (work.width !== w || work.height !== h) { work.width = w; work.height = h; }
+  workG.imageSmoothingQuality = 'high'; workG.clearRect(0, 0, w, h); workG.drawImage(src, 0, 0, w, h);
+  const id = workG.getImageData(0, 0, w, h); if (s.bg === undefined) { const c = flatBg(id.data, w, h); if (c || !blank(id)) s.bg = c; }
+  return s.bg ? cut(id, s.bg) : id;
+}
+const paint = id => { if (sprC.width !== id.width || sprC.height !== id.height) { sprC.width = id.width; sprC.height = id.height; } sprG.putImageData(id, 0, 0); };
+async function moving(file) {   // a GIF (or other moving picture), to be shown frame by frame
+  if (!('ImageDecoder' in window)) return null;
+  const type = file.type || (/\.gif$/i.test(file.name || '') ? 'image/gif' : /\.webp$/i.test(file.name || '') ? 'image/webp' : '');
+  try { if (!/gif|webp|png/.test(type) || !(await ImageDecoder.isTypeSupported(type))) return null; const dec = new ImageDecoder({ data: await file.arrayBuffer(), type }); await dec.tracks.ready; const tr = dec.tracks.selectedTrack; if (!tr || tr.frameCount < 2) { dec.close(); return null; } return { dec, count: tr.frameCount, i: 0, next: 0, busy: false, bad: 0 }; } catch (_) { return null; }
+}
+const shut = s => { try { s.gen = -1; if (s.el) { s.el.pause(); s.el.removeAttribute('src'); s.el.load(); } if (s.anim) s.anim.dec.close(); URL.revokeObjectURL(s.url); } catch (_) { } };
+async function makeSprite(id, file, clear) {   // a file, opened and ready to show; null if it cannot be. clear: it is already see-through, so nothing is cut out of it
+  const url = URL.createObjectURL(file), vid = /^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name || '');
+  try {
+    const s = { mood: id, url, vid, name: file.name || id, still: null, bg: clear ? null : undefined, anim: null, gen: 0, used: 0 };
+    if (vid) { const v = document.createElement('video'); v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto'; v.src = url; await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('video')); setTimeout(() => rej(new Error('slow')), 20000); }); s.el = v; }
+    else { const im = new Image(); im.src = url; await im.decode(); s.still = keyed(im, im.naturalWidth, im.naturalHeight, s, true); s.anim = await moving(file); }
+    return s;
+  } catch (e) { URL.revokeObjectURL(url); return null; }
+}
+async function fileFor(id) {   // her own file for this emote if this browser keeps one, else the one that came with the game
+  if (HAS.has(id)) { const f = await kept('spr:' + id); if (f && f.blob) return new File([f.blob], f.name || id, { type: f.type || f.blob.type || '' }); }
+  if (EMO[id] && EMO[id].built) { if (BLOB[id]) return BLOB[id]; const r = await fetch('sprites/' + id + '.webm'); if (r.ok) return BLOB[id] = new File([await r.blob()], id + '.webm', { type: 'video/webm' }); }
+  return null;
+}
+const BLOB = {};   // the files that came with the game, once fetched, so an emote shows the moment he picks it
+async function warm() { for (const id of Object.keys(EMO).slice(0, 60)) { if (EMO[id] && EMO[id].built && !HAS.has(id) && !BLOB[id]) { try { await fileFor(id); } catch (_) { } await new Promise(r => setTimeout(r, 150)); } } }
+function trim() { const idle = Object.keys(SPR).filter(k => SPR[k] !== curSpr).sort((a, b) => SPR[a].used - SPR[b].used); while (Object.keys(SPR).length > 7 && idle.length) { const k = idle.shift(); shut(SPR[k]); delete SPR[k]; } }
+function loadSprite(id) {   // opened once, then kept while it is among the last few used
+  if (SPR[id]) { SPR[id].used = ++sprUse; return Promise.resolve(SPR[id]); }
+  return LOADING[id] || (LOADING[id] = (async () => { try { const f = await fileFor(id); if (!f) return null; const s = await makeSprite(id, f, f === BLOB[id]); if (!s) return null; s.built = f === BLOB[id]; s.used = ++sprUse; SPR[id] = s; trim(); return s; } catch (_) { return null; } finally { delete LOADING[id]; } })());
+}
+const facing = () => mode === 'talk' || mode === 'call', wantSprite = () => facing() && !(mode === 'call' && G.set.look3d && ok3d && Chapel.has('grace'));
+let curMood = 'neutral', curSpr = null, moodTok = 0;
+function showMood(m, force) {   // his emote: the sprite for it (or the nearest one there is), and the matching face on his 3D self
+  curMood = EMO[m] ? m : 'neutral'; if (ok3d) Chapel.setMood(EMO[curMood].face);
+  const tok = ++moodTok; if (!wantSprite()) { putSprite(null); return; }
+  (async () => { for (const k of [curMood, EMO[curMood].face, 'neutral']) { const s = await loadSprite(k); if (tok !== moodTok) return; if (s) { putSprite(s, force); return; } } putSprite(null); })();
+}
+function drawVideo(s) {
+  const v = s.el; if (v.readyState < 2 || !v.videoWidth) return;
+  if (s.bg === undefined) { try { keyed(v, v.videoWidth, v.videoHeight, s); } catch (_) { s.bg = null; } }   // looks once for a flat background colour
+  if (s.bg) { paint(keyed(v, v.videoWidth, v.videoHeight, s)); return; }
+  const [w, h] = frameSize(v.videoWidth, v.videoHeight); if (sprC.width !== w || sprC.height !== h) { sprC.width = w; sprC.height = h; } else sprG.clearRect(0, 0, w, h); sprG.drawImage(v, 0, 0, w, h);
+}
+function putSprite(s, force) {
+  const two = !!s; document.body.classList.toggle('two', two); if (ok3d) Chapel.hide3D(two);
+  if (s === curSpr && !force) return;
+  if (curSpr && curSpr.el && curSpr !== s) { curSpr.gen++; curSpr.el.pause(); }
+  curSpr = s; if (!s) return; s.used = ++sprUse;
+  if (s.el) { const v = s.el, g = ++s.gen, step = () => { if (s.gen !== g || curSpr !== s) return; drawVideo(s); next(); }, next = () => { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(step); else requestAnimationFrame(step); };
+    try { if (v.currentTime > 0.05) v.currentTime = 0; } catch (_) { } v.play().catch(() => { }); drawVideo(s); next(); }
+  else { paint(s.still); if (s.anim) { s.anim.i = 0; s.anim.next = 0; } }
+  sprC.classList.remove('in'); void sprC.offsetWidth; sprC.classList.add('in');
+}
+function sprFrame() {   // a moving picture (GIF): the next frame when it is due, background cut out
+  requestAnimationFrame(sprFrame); const s = curSpr; if (!s || s.el || !facing()) return;
+  const a = s.anim, now = performance.now(); if (!a || a.busy || now < a.next) return;
+  a.busy = true;
+  a.dec.decode({ frameIndex: a.i }).then(r => { const f = r.image, dur = Math.max(20, (f.duration || 60000) / 1000); if (curSpr === s && facing()) paint(keyed(f, f.displayWidth, f.displayHeight, s)); f.close(); a.i = (a.i + 1) % a.count; a.next = (a.next && now - a.next < 400 ? a.next : now) + dur; a.bad = 0; }).catch(() => { if (++a.bad > 5) s.anim = null; }).finally(() => { a.busy = false; });
+}
+requestAnimationFrame(sprFrame);
+function snap(s) {   // a small still of it, for the list
+  const id = s.still || keyed(s.el, s.el.videoWidth, s.el.videoHeight, s), a = document.createElement('canvas'); a.width = id.width; a.height = id.height; a.getContext('2d').putImageData(id, 0, 0);
+  const b = document.createElement('canvas'); b.width = 108; b.height = 192; const g = b.getContext('2d'); g.fillStyle = '#1b1230'; g.fillRect(0, 0, 108, 192); const k = Math.max(108 / id.width, 192 / id.height); g.drawImage(a, (108 - id.width * k) / 2, 0, id.width * k, id.height * k); return b.toDataURL('image/jpeg', 0.72);
+}
+function unload(id) { const s = SPR[id]; if (!s) return; if (curSpr === s) curSpr = null; shut(s); delete SPR[id]; }
+async function setSprite(id, file) {   // her own file for this emote, kept in this browser
+  if (!EMO[id]) return false;
+  const s = await makeSprite(id, file); if (!s) { toast('That file could not be used as an emote: ' + (file.name || '')); return false; }
+  if (s.el) await new Promise(r => { const t = setTimeout(r, 1500); s.el.onseeked = () => { clearTimeout(t); r(); }; try { s.el.currentTime = 0.05; } catch (_) { r(); } });   // a real frame to look at
+  let thumb = ''; try { thumb = snap(s); } catch (_) { }
+  await keep('spr:' + id, { blob: file, name: file.name, type: file.type, thumb }); HAS.add(id); THUMB[id] = thumb;
+  unload(id); s.built = false; s.used = ++sprUse; SPR[id] = s; trim(); showMood(curMood, true); return true;
+}
+const STOP = new Set('grace azhrael character sprite sprites looping loop idle animation animate animating animated create video game cha the and for with emote gif mp4 final copy new'.split(' '));
+async function newEmote(file) {   // a new emote from a file: named after the file where that says something, else numbered, for her to name
+  const words = (file.name || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').split(/[^a-z0-9]+/).filter(w => /^[a-z]{3,20}$/.test(w) && !STOP.has(w) && !/^[0-9a-f]{8}$/.test(w));
+  let id = words.pop() || ''; if (!id || EMO[id]) { let n = Object.keys(EMO).length + 1; while (EMO['emote' + n]) n++; id = 'emote' + n; }
+  G.emo[id] = { face: 'neutral', hint: '' }; emoSync(); if (await setSprite(id, file)) { save(); return id; } delete G.emo[id]; emoSync(); return '';
+}
+async function dropSprite(id) {   // her file for a built-in one goes and the first one comes back; one she made goes altogether
+  unload(id); HAS.delete(id); delete THUMB[id]; await forget('spr:' + id); if (EMO[id] && !EMO[id].built) { delete G.emo[id]; emoSync(); save(); } showMood(curMood, true);
+}
+async function renameEmote(old, nu) {
+  nu = String(nu || '').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24); if (!EMO[old] || EMO[old].built || nu === old) return old; if (nu.length < 2 || EMO[nu]) { toast(nu.length < 2 ? 'A name needs at least two letters.' : 'There is already an emote called ' + nu + '.'); return old; }
+  const f = await kept('spr:' + old); if (f) { await keep('spr:' + nu, f); await forget('spr:' + old); HAS.delete(old); HAS.add(nu); } THUMB[nu] = THUMB[old]; delete THUMB[old]; unload(old);
+  G.emo[nu] = G.emo[old]; delete G.emo[old]; emoSync(); save(); if (curMood === old) curMood = nu; return nu;
+}
+$('#fSpr').onchange = async e => {
+  const fs = [...e.target.files], one = e.target.dataset.mood; e.target.value = ''; if (!fs.length) return; let made = 0, swapped = 0, last = '';
+  for (const f of fs) {
+    const words = (f.name || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').split(/[^a-z0-9]+/), hit = one && fs.length === 1 ? one : Object.keys(EMO).find(k => words.includes(k));
+    if (hit) { if (await setSprite(hit, f)) { swapped++; last = hit; } } else { const id = await newEmote(f); if (id) { made++; last = id; } }
+  }
+  if (fs.length > 1 || made) toast((made ? made + ' new emote' + (made > 1 ? 's' : '') + ' added' + (swapped ? ', ' + swapped + ' swapped' : '') + '. Give each a name and a few words so he knows when to use it.' : swapped + ' emote' + (swapped > 1 ? 's' : '') + ' swapped.'), 6000);
+  if (last) emoSel = last; panel('sprites');
+};
+
+/* sound: a small blip while he speaks */
+let actx = null; const blip = () => { if (!G.set.sound) return; if (window.voiceBlip && window.voiceBlip('grace')) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const o = actx.createOscillator(), g = actx.createGain(); o.type = 'square'; o.frequency.value = 150 + Math.random() * 40; g.gain.value = 0.035; g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.05); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.06); } catch (_) { } };
+
+/* his line, typed out */
+const T = { full: '', n: 0, final: true, t: 0, after: null };
+function line(text, final, after) { T.full = text; T.final = final !== false; if (after) T.after = after; if (T.n > text.length) T.n = text.length; $('#line').classList.toggle('think', !text && !T.final); if (!T.t) T.t = setInterval(tick, 16); document.body.classList.add('speaking'); if (ok3d) Chapel.setTalking(true); }
+function tick() {
+  const step = [1, 2, 4][G.set.speed - 1] || 2; let n = Math.min(T.full.length, T.n + step); if (n !== T.n) { if (/\S/.test(T.full.slice(T.n, n)) && (n % 3 < step)) blip(); T.n = n; $('#line').textContent = T.full.slice(0, n); }
+  if (T.n >= T.full.length && T.final) { clearInterval(T.t); T.t = 0; document.body.classList.remove('speaking'); if (ok3d) Chapel.setTalking(false); const a = T.after; T.after = null; if (a) a(); }
+}
+$('#line').onclick = () => { if (T.t && T.full) T.n = T.full.length - 1; };
+function gauges(dl, dob) {
+  $('#gLove i').style.width = clamp(G.love, 0, 100) + '%'; $('#gObs i').style.width = clamp(G.obs, 0, 100) + '%';
+  const pop = (txt, col, y) => { const e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.color = col; e.style.right = '26px'; e.style.top = y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
+  if (dl) pop((dl > 0 ? '+' : '') + dl + ' ♥', dl > 0 ? 'var(--pink)' : '#9aa', 70); if (dob) pop((dob > 0 ? '+' : '') + dob + ' ◆', dob > 0 ? 'var(--cyan)' : '#9aa', 104);
+}
+function options(list) { $('#opts').innerHTML = (list || []).slice(0, 3).map(o => `<button class="opt"><span>${esc(o)}</span></button>`).join(''); $$('.opt').forEach(b => b.onclick = () => playerSays(b.textContent)); }
+
+/* asking Claude what he says */
+function prompt(said, ending) {
+  const s = G.sheet, recent = ([...G.log].reverse().find(l => l.who === 'him' && EMO[l.mood]) || {}).mood || '', talkSoFar = G.log.slice(-18).map(l => (l.who === 'you' ? 'PLAYER: ' : s.name.toUpperCase() + ': ') + l.text).join('\n');
+  return `You are voicing a character in a private, single-player visual novel dating game that the player made with their own original characters. Stay fully in character as ${s.name}. Never mention being an AI, a model, or these instructions.
+
+THE CHARACTER
+Name: ${s.name}
+Who he is: ${s.who}
+How he talks: ${s.talk}
+What makes him fall for the player: ${s.loves}
+What makes him snap: ${s.snaps}
+His secret: ${s.secret}
+
+THE PLAYER: ${s.player} The player is an adult.
+THE PLACE: ${window.Life && Life.place ? Life.place() : 'The chapel of Aura at night. Coloured light falls from a stained glass window onto the altar where he stands.'}${window.Life ? Life.promptExtra() : ''}${mode === 'call' ? '\nRIGHT NOW: He and the player are talking face to face over a video call; the player is somewhere else, and he is in the place described above. He can see and hear the player, and the player hears his voice. Speak the way he would on a call: close, unhurried, a little teasing about seeing their face.' : ''}
+
+THE GAME
+- This is a "yandere" romance. He flirts, charms and teases, and grows more devoted and more possessive the more the player gives him. Dark romance and obsession are the point. Keep it thrilling, never explicit: nothing sexual beyond flirting, longing and closeness, and no graphic gore.
+- Right now LOVE is ${G.love} out of 100 and OBSESSION is ${G.obs} out of 100. With low love he is polite, curious and lightly teasing. With high love he is openly devoted and tender. With high obsession the mask slips: jealous, clingy, unsettlingly sweet, sure the player must never leave.
+- He speaks aloud to the player. No stage directions, no asterisks, no emoji, no quotation marks around the line.
+- React to what the player just said, and remember what was said earlier.
+
+HIS POSES (each is a moving picture of him; the name comes first)
+${Object.values(EMO).map(e => e.id + (e.hint ? ' - ' + e.hint : '')).join('\n')}
+Use the plain ones for ordinary moments and vary them. Keep the dark ones for when his jealousy or obsession truly shows.
+
+THE TALK SO FAR
+${talkSoFar || '(nothing yet)'}
+
+${ending ? `THE ENDING: ${ending} Write his last words to the player for this ending: 3 or 4 sentences, at most 80 words.
+
+ANSWER IN EXACTLY THIS FORMAT, nothing else:
+MOOD: one pose name from HIS POSES
+SAY: his last words` : `THE PLAYER NOW SAYS: ${said}
+
+ANSWER IN EXACTLY THIS FORMAT, nothing else:
+MOOD: one pose name from HIS POSES, the one that fits this line best${recent ? ' (not ' + recent + ', which he just used, unless nothing else fits)' : ''}
+LOVE: a whole number from -8 to 8, how much what the player said changed his love
+OBSESSION: a whole number from -4 to 8, how much it fed his obsession
+${mode === 'call' ? 'SAY: his spoken line, 1 or 2 sentences, at most 40 words. It is read out loud, so write only plain words he would say' : `SAY: his spoken line, 1 to 3 sentences, at most 50 words
+OPTIONS: three short things the player might say next, under 9 words each, separated by | (one sweet, one bold or teasing, one that pushes him away or tests him)`}`}`;
+}
+function parse(raw) {
+  const get = k => { const m = new RegExp('^\\s*' + k + '\\s*:\\s*(.*)$', 'im').exec(raw); return m ? m[1].trim() : ''; };
+  const sm = /SAY\s*:\s*([\s\S]*?)(?:\n\s*OPTIONS\s*:|$)/i.exec(raw), say = (sm ? sm[1] : raw.replace(/^\s*(MOOD|LOVE|OBSESSION|OPTIONS)\s*:.*$/gim, '')).trim().replace(/^["“]|["”]$/g, '');
+  const mw = get('MOOD').toLowerCase().match(/[a-z0-9-]+/g) || [], mood = mw.find(w => EMO[w]) || 'neutral', num = (k, a, b) => clamp(parseInt(get(k), 10) || 0, a, b);
+  return { say, mood, love: num('LOVE', -8, 8), obs: num('OBSESSION', -4, 8), opts: get('OPTIONS').split('|').map(s => s.trim().replace(/^["“\-\d.)\s]+|["”]$/g, '')).filter(Boolean).slice(0, 3) };
+}
+const partial = raw => { const m = /SAY\s*:\s*([\s\S]*?)(?:\n\s*OPTIONS\s*:|$)/i.exec(raw); return m ? m[1].trim() : ''; };
+function offline(said) {   // when Claude cannot be reached: a few lines so the scene still works
+  const t = said.toLowerCase(), pick = a => a[Math.floor(Math.random() * a.length)];
+  if (/leav|go home|bye|goodbye|away/.test(t)) return 'MOOD: jealous\nLOVE: -2\nOBSESSION: 6\nSAY: Leaving? So soon. Sit with me a while longer, little lamb. The night is not safe, and I am.\nOPTIONS: Okay, a little longer | Are you going to stop me? | I really have to go';
+  if (/love|like you|pretty|handsome|beautiful|cute/.test(t)) return 'MOOD: blush\nLOVE: 6\nOBSESSION: 3\nSAY: You say such things in a house of worship. Careful. I may start to believe you came here only for me.\nOPTIONS: Maybe I did | You are blushing, pastor | I say that to everyone';
+  return pick(['MOOD: smile\nLOVE: 3\nOBSESSION: 1\nSAY: Tell me more. I have all night, and no one else I would rather listen to.\nOPTIONS: You are easy to talk to | Are you flirting with me? | I should not be here', 'MOOD: flirty\nLOVE: 2\nOBSESSION: 2\nSAY: How honest you are with me. Come closer, little lamb. Confession is easier when no one else can hear.\nOPTIONS: What should I confess? | Closer than this? | I think I am fine here']);
+}
+async function ask(said, ending, onPart) {
+  const sample = await cap('sample');
+  if (!sample) return ending ? 'MOOD: yandere\nSAY: You stayed until the candles burned down. That was your answer, little lamb. Now I will give you mine.' : ((window.dlGraceVN && await dlGraceVN(said).catch(() => null)) || offline(said));
+  try { const o = { cache: false, modelTier: 'default', onText: p => { const t = (p && p.text) || '', mm = /MOOD\s*:\s*([a-z0-9-]+)/i.exec(t); if (mm && EMO[mm[1].toLowerCase()] && wantSprite()) loadSprite(mm[1].toLowerCase()); if (/SAY\s*:/i.test(t) && onPart) onPart(t); } }; if (G.set.brain === 'fable') o.model = 'claude-fable-5-2'; const r = await sample(prompt(said, ending), o); return (r && r.text) || ''; }
+  catch (e) { const c = e && e.code; toast(c === 'not_granted' ? 'Claude was not allowed to answer, so he is using his few built-in lines. Say something again to be asked once more.' : c === 'rate_limited' ? 'Claude is busy for a moment. He will use a built-in line this time.' : 'Claude could not answer just now. He will use a built-in line this time.', 6000); if (c === 'not_granted') delete caps.sample; return (e && e.text && /SAY\s*:/i.test(e.text)) ? e.text : (ending ? 'MOOD: yandere\nSAY: Stay. That is all I ask of you now, little lamb. Stay.' : ((window.dlGraceVN && await dlGraceVN(said).catch(() => null)) || offline(said))); }
+}
+async function turn(text, onPart) {   // what the player said goes in; his answer, mood and feelings come out
+  G.log.push({ who: 'you', text }); G.turns++;
+  const r = parse(await ask(text, null, onPart)); if (!r.say) r.say = '…';
+  const dl = clamp(G.love + r.love, -30, 100) - G.love, dob = clamp(G.obs + r.obs, 0, 100) - G.obs; G.love += dl; G.obs += dob; G.log.push({ who: 'him', text: r.say, mood: r.mood }); if (G.log.length > 80) G.log.splice(0, G.log.length - 80);
+  showMood(r.mood); gauges(dl, dob); save(); return r;
+}
+async function playerSays(text) {
+  text = String(text || '').trim().slice(0, 300); if (!text || busy || mode !== 'talk') return;
+  busy = true; document.body.classList.add('busy'); $('#say').value = ''; $('#you').innerHTML = '<b>YOU</b>' + esc(text);
+  T.n = 0; $('#line').textContent = ''; line('', false);
+  const r = await turn(text, t => { const p = partial(t); if (p) { $('#line').classList.remove('think'); line(p, false); } });
+  line(r.say, true, () => { busy = false; document.body.classList.remove('busy'); options(r.opts.length ? r.opts : ['Tell me more', 'You are trouble', 'I should go']); speak(r.say); if (!G.free) { const k = G.obs >= 100 ? 'kept' : G.love >= 100 ? 'blessed' : G.love <= -20 ? 'cast' : null; if (k) setTimeout(() => ending(k), 1600); } });
+}
+const ENDS = { kept: ['OBSESSION ENDING', 'KEPT', 'His obsession is complete. He locks the chapel doors with a smile and decides, tenderly and for good, that the player is never leaving.'], blessed: ['LOVE ENDING', 'BLESSED', 'He is wholly, openly in love, and for once the mask and the man are the same. He promises himself to the player beneath the stained glass.'], cast: ['COLD ENDING', 'CAST OUT', 'The player has hurt and refused him too many times. He goes cold and quiet, and sends them out into the night, though his eyes say this is not over.'] };
+async function ending(kind) {
+  if (busy || mode !== 'talk') return; busy = true; document.body.classList.add('busy'); options([]); T.n = 0; $('#line').textContent = ''; line('', false);
+  const r = parse(await ask('', ENDS[kind][2], t => { const p = partial(t); if (p) { $('#line').classList.remove('think'); line(p, false); } })); showMood(kind === 'kept' ? 'yandere' : r.mood); G.ended = kind; G.log.push({ who: 'him', text: r.say, mood: curMood }); save();
+  line(r.say || '…', true, () => { speak(r.say); setTimeout(() => { $('#eKind').textContent = ENDS[kind][0]; $('#eTitle').textContent = ENDS[kind][1]; $('#eText').textContent = r.say; $('#ending').classList.add('on'); busy = false; document.body.classList.remove('busy'); }, 2600); });
+}
+$('#eAgain').onclick = () => { $('#ending').classList.remove('on'); const keepS = G.sheet, keepSet = G.set, kw = G.wave, ke = G.emo, kl = G.look, kf = G.life; G = fresh(); G.sheet = keepS; G.set = keepSet; G.wave = kw; G.emo = ke; G.look = kl; G.life = kf; save(); again(); };
+$('#eStay').onclick = () => { $('#ending').classList.remove('on'); G.free = true; save(); options(['I am still here', 'What happens now?', 'Tell me your secret']); };
+const vopt = () => ({ voice: G.set.tvoice || 'buttery', rate: clamp(+G.set.trate || 0.92, 0.7, 1.5) });
+async function speak(t) { if (!G.set.voice || !t || mode === 'call') return; const v = await cap('tts'); if (!v) return; try { await v.speak(t, vopt()); } catch (e) { if (e && e.code === 'not_granted') { G.set.voice = false; save(); } } }
+
+/* moving between the title, the opening, the room and the talk */
+function setMode(m) { if (m !== 'call') stopCall(); mode = m; document.body.classList.remove('title', 'intro', 'room', 'talk', 'call', 'two'); document.body.classList.add(m); document.body.classList.toggle('play', m === 'room' || m === 'talk' || m === 'call'); $('#title').style.display = m === 'title' ? 'flex' : 'none'; KEYS.clear(); feed(); hideNote(); if (m === 'room') unfocus(); if (ok3d) Chapel.setMode(eng(m)); if (window.Life) Life.mode(m); if (m !== 'talk' && m !== 'call') { showMood('neutral'); cap('tts').then(v => v && v.stop()).catch(() => { }); } }
+function enterTalk(first) {
+  setMode('talk'); $('#name span').innerHTML = esc(G.sheet.name.toUpperCase()) + '<small>' + esc(G.sheet.title) + '</small>'; gauges(); $('#you').textContent = ''; T.n = 0;
+  const last = [...G.log].reverse().find(l => l.who === 'him');
+  const gv = !first && ok3d && Chapel.graceAt && Chapel.graceAt() === 'graves';   // found among the graves at night
+  if ((first || !last) && !gv) { const t = G.sheet.opening; G.log.push({ who: 'him', text: t, mood: 'smile' }); G.seen = true; save(); showMood('smile', true); line(t, true, () => { options(['I saw the light from outside.', 'I came to see you.', 'I was just leaving.']); speak(t); }); }
+  else if (gv) { const t = G.obs > 60 ? 'You followed my lantern. Good. I would have come looking for you otherwise.' : G.love > 50 ? 'Little lamb. Out among the dead at this hour, for me. Come and stand in my light.' : 'You should not be out so late, little lamb. Stay close to the lantern. Nothing here will touch you while I stand by.'; showMood(G.obs > 60 ? 'yandere' : G.love > 50 ? 'reach' : 'think', true); line(t, true, () => { options(['What are you doing out here?', 'I came to find you.', 'It is cold. I should go.']); speak(t); }); }
+  else { const t = G.obs > 60 ? 'You came back. Of course you did, little lamb.' : G.love > 50 ? 'There you are. I was hoping it would be you.' : 'Back so soon? Come, sit with me.'; showMood(G.obs > 60 ? 'yandere' : 'smile', true); line(t, true, () => { options(['I missed you', 'Did you wait for me?', 'I only came for the quiet']); speak(t); }); }
+}
+async function newGame() {   // a new story: she wakes up at home, in her own room
+  if (!ok3d || !Chapel.has('grace')) return; G.love = 10; G.obs = 5; G.turns = 0; G.log = []; G.ended = null; G.free = false; G.at = null; G.seen = false; if (window.Life) Life.fresh(); save(); gauges();
+  $('#fade').classList.remove('off'); await new Promise(r => setTimeout(r, 700)); Chapel.place(Chapel.points.bed); setMode('room'); $('#fade').classList.add('off'); if (window.Life) Life.wake(true);
+}
+let meeting = false;
+async function firstVisit() {   // the first time she walks into the church: the opening, and he speaks
+  if (meeting || !ok3d || !Chapel.has('grace')) return; meeting = true; if (window.Life) Life.close(); if (Chapel.graceAt) Chapel.graceAt('altar');
+  setMode('intro'); $('#fade').classList.remove('off'); await new Promise(r => setTimeout(r, 60));
+  await Chapel.playIntro(c => { if (c === 'start') $('#fade').classList.add('off'); if (c === 'sprites') { const w = $('#wipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); } });
+  $('#fade').classList.add('off'); meeting = false; enterTalk(true);
+}
+async function again() {   // after an ending: the same night once more, from the church door
+  G.love = 10; G.obs = 5; G.turns = 0; G.log = []; G.ended = null; G.free = false; G.seen = false; save(); gauges(); firstVisit();
+}
+try { $('#cAdult').checked = localStorage.getItem('fl-adult') === '1'; } catch (_) { }   // the tick that says she is an adult: asked once, kept on this device
+$('#cAdult').onchange = () => { try { localStorage.setItem('fl-adult', $('#cAdult').checked ? '1' : '0'); } catch (_) { } ready(); };
+$('#bNew').onclick = newGame; $('#bCont').onclick = () => { $('#fade').classList.add('off'); if (ok3d && !(G.at && Chapel.place(G.at))) { if (!Chapel.place(Chapel.points.bed)) Chapel.home(); } setMode('room'); gauges(); if (window.Life) Life.wake(false); };
+$('#skip').onclick = () => { if (ok3d) Chapel.skipIntro(); };
+$('#leave').onclick = () => { if (!busy) setMode('room'); };
+$('#send').onclick = () => playerSays($('#say').value); $('#say').onkeydown = e => { if (e.key === 'Enter') playerSays($('#say').value); e.stopPropagation(); };
+
+/* walking about: W and S walk, A and D turn, W tapped twice and held runs, Shift sneaks, dragging the mouse looks round, E talks to him or looks at a thing */
+const LOOK = {   // the things in the town she can walk up to: what the button says, and what she finds (her own words go in G.look)
+  fountain: ['LOOK AT THE FOUNTAIN', 'The water is warm. High above it a shard of light turns slowly, throwing colours across the square.'],
+  board: ['READ THE NOTICES', 'Notices, pinned in neat rows. The newest one reads: EVENING SERVICE, EVERY NIGHT. ALL ARE WELCOME.'],
+  gate: ['LOOK DOWN THE ROAD', 'The gate out of the square. Beyond it the road runs down through the pines to the old quarter, the Village of the Gate.'],
+  'v:clinic': ['TRY THE DOOR', 'THE MACKOV CLINIC. A brass plate, a burgundy canopy, red roses in the window boxes. The door is locked: Dr. Mackov is not seeing anyone yet.'],
+  'v:toys': ['TRY THE DOOR', 'The toy shop, pink on one side and ice blue on the other, with icicles on the eaves in any weather. A card in the window says OPENING SOON.'],
+  'v:shops': ['LOOK IN THE WINDOWS', 'HARDWARE. BANK. ANTIQUES. All three are shut today. In the window of the antique shop an old clock is ticking, a little too slowly.'],
+  'v:adams': ['KNOCK', 'A friendly green house with a porch swing and a basketball hoop. The curtains are drawn, and nobody is home.'],
+  'v:hall': ['TRY THE DOORS', 'THE AURA COMMUNITY CENTER. The doors are locked. A notice says the next town meeting will be announced.'],
+  'v:mackov': ['KNOCK', 'A black cottage with burgundy shutters, deep in the trees. A stone wolf watches the path. Nobody answers, but you are fairly sure someone heard you.'],
+  'v:azhrael': ['KNOCK', 'The old stone rectory, its windows red and gold. Crimson roses climb the wall. The door is shut, and a candle is burning somewhere inside.'],
+  'h:ring': ['READ THE SIGN', 'TROT RING. Soft sand, white rails, and room to go round and round until it comes easy. The lesson board stands by the gate: walk or ride up to it and press E for a riding lesson.'],
+  'h:jumps': ['READ THE SIGN', 'JUMPS. Three fences in the long grass, one after the other. Ride in through the flags, and press Space as you cross the chalk line before each fence. A clear round wins a rosette, and the judge keeps your best time.'],
+  'h:gallop': ['READ THE SIGN', 'GALLOP. Eighty metres of good going, with a chalk line every twenty. Tap W twice and let go. Race days are coming here soon.'],
+  'h:tack': ['LOOK IN AT THE TACK ROOM', 'Saddles on their racks, bridles on their pegs, and the smell of leather and saddle soap. A pair of riding boots stands by the door, very clean. Every saddle has a name stamped into the leather, and none of the names is yours.'],
+  'v:well': ['LOOK DOWN THE WELL', 'Cold air comes up out of the dark, and the smell of stone and rain. Far down, something catches the light and lets it go again.'],
+  'v:board': ['READ THE NOTICE BOARD', 'TOWN MEETING: DATE TO BE ANNOUNCED. LOST: ONE GREY CAT, ANSWERS TO NOTHING (L. HUFF). And a hand-written card, pinned over the others: THEY ARE NOT WHO THEY SAY THEY ARE.'],
+  woods: ['LOOK INTO THE WOODS', 'The woods come right up to the church wall. Nothing moves in them. Nothing makes a sound.'],
+  well: ['LOOK DOWN THE WELL', 'You cannot see the bottom. Something far down catches the light.'],
+  graves: ['LOOK AT THE GRAVES', 'The names are worn smooth. Every grave has fresh flowers.'],
+  inn: ['TRY THE INN DOOR', 'Locked for the night. A fire is still burning inside.'],
+  bakery: ['TRY THE BAKERY DOOR', 'Closed. It still smells of warm bread.'],
+  tailor: ['TRY THE TAILOR\'S DOOR', 'Closed. A half-finished dress stands in the window.'],
+  flowers: ['TRY THE FLOWER SHOP DOOR', 'Closed. The flowers in the window have all turned to face the church.'],
+  home: ['TRY THE DOOR', 'Locked. A light is on inside.'],
+  lukedoor: ['KNOCK ON LUKE\'S DOOR', 'No answer. Somewhere round the back, a ball is bouncing.'],
+  cold: ['KNOCK ON THE NEW NEIGHBOURS\' DOOR', 'Nobody comes. The knocker is so cold it clings to your fingers, and in the window a row of wooden toys all face the lane.'],
+  mgate: ['LOOK THROUGH THE GATE', 'The old path up to the monastery. The gate is shut and its lock is rusted through, but someone has swept the leaves from the step.'],
+  lake: ['LOOK AT THE LAKE', 'The waterfall comes down white over the mossy rocks, and the lake is never still. A golden koi leaps clear of the water, hangs a moment in the sun, and is gone.'],
+  oak: ['LISTEN TO THE OAK', 'The whispering oak. Stand very still, and the leaves sound like someone saying your name.'],
+  stones: ['LOOK AT THE STONES', 'Old stones in a ring, older than Aura. In the middle a splinter of light hangs in the air and turns, and does not fall.'],
+  aphlot: ['LOOK THROUGH THE GATE', 'A long lawn behind a tall hedge. Pegs and string mark out where a second manor will stand. The gate is locked, but someone has already planted roses along the drive.']
+};
+const PLACE = { church: ['CHAPEL OF AURA', 'NIGHT'], square: ['AURA', 'THE TOWN SQUARE'], graves: ['AURA', 'THE GRAVEYARD'], home: ['THE YIN COTTAGE', 'HOME'], garden: ['THE YIN COTTAGE', 'THE GARDEN'], lane: ['COTTAGE LANE', 'HOME'], green: ['COTTAGE LANE', 'THE GREEN'] };
+const unfocus = () => { const a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName || '')) a.blur(); };   // so the walking keys are not swallowed by a box she was typing in
+const eng = m => m === 'intro' ? 'room' : m === 'room' ? 'walk' : m, KEYS = new Set(), walkOn = () => mode === 'room' && !tab && ok3d && !busy && !(window.Life && Life.busy());
+function feed() { if (!ok3d) return; const k = c => KEYS.has(c) ? 1 : 0; Chapel.walk(walkOn() ? { z: (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')), x: (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')), sneak: k('ShiftLeft') || k('ShiftRight'), run: RUN && !(k('ShiftLeft') || k('ShiftRight')) } : {}); }
+let RUN = false, wDown = 0, wUp = 0, wRan = false;   // running: W (or the up arrow) tapped twice quickly, and held; letting go for a blink does not drop it
+let noteT = 0; const hideNote = () => { clearTimeout(noteT); $('#note').classList.remove('show'); };
+function note(head, text) { $('#note small').textContent = head; $('#note span').textContent = text; $('#note').classList.add('show'); clearTimeout(noteT); noteT = setTimeout(hideNote, 6500 + text.length * 30); }
+$('#note').onclick = hideNote;
+function use() {   // E: talk to him if he is near, else look at whatever is
+  if (!walkOn()) return; const n = Chapel.near(); if (!n) return; if ($('#note').classList.contains('show')) { hideNote(); return; }
+  if (window.Life && Life.use(n)) return;
+  if (n === 'grace') { enterTalk(false); return; } const l = LOOK[n]; if (l) note(l[0], (G.look[n] || '').trim() || l[1]);
+}
+addEventListener('keydown', e => {
+  const el = document.activeElement || {}; if (!walkOn() || /INPUT|TEXTAREA|SELECT/.test(el.tagName || '')) return;
+  if (/^(Key[WASD]|Arrow(Up|Down|Left|Right)|Shift(Left|Right))$/.test(e.code)) { if (/^(KeyW|ArrowUp)$/.test(e.code) && !e.repeat && !KEYS.has(e.code)) { const now = performance.now(); RUN = now - wDown < 380 || (wRan && now - wUp < 320); wDown = now; } KEYS.add(e.code); feed(); if (!/^Shift/.test(e.code)) { e.preventDefault(); hideNote(); } }
+  else if ((e.code === 'KeyE' || (e.code === 'Enter' && el.tagName !== 'BUTTON')) && !e.repeat) { e.preventDefault(); use(); }
+});
+addEventListener('keyup', e => { if (/^(KeyW|ArrowUp)$/.test(e.code)) { wUp = performance.now(); wRan = RUN; RUN = false; } if (KEYS.delete(e.code)) feed(); });
+addEventListener('blur', () => { KEYS.clear(); RUN = false; feed(); });
+const gl = $('#gl'); let drag = null;
+gl.onpointerdown = e => { if (mode === 'room' && !tab) { drag = { x: e.clientX, y: e.clientY, moved: 0 }; try { gl.setPointerCapture(e.pointerId); } catch (_) { } } };
+gl.onpointermove = e => { if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 5 && ok3d) Chapel.look(dx, dy); } else gl.style.cursor = mode === 'room' && ok3d ? (Chapel.where() === 'church' && Chapel.graceAt() === 'altar' && Chapel.pick(e.clientX, e.clientY) ? 'pointer' : 'grab') : ''; };
+gl.onpointerup = gl.onpointercancel = e => { const d = drag; drag = null; if (d && d.moved <= 5 && e.type === 'pointerup' && mode === 'room' && ok3d && !busy && Chapel.where() === 'church' && Chapel.graceAt() === 'altar' && Chapel.pick(e.clientX, e.clientY)) enterTalk(false); };   // a plain click on him still talks to him
+setInterval(() => {   // what the screen says about where she is and what is in reach
+  if (!ok3d) return; const on = mode === 'room', n = on && !tab ? Chapel.near() : null, h = $('#hint');
+  const lt = n && window.Life ? Life.hint(n) : '';
+  const t = $('#note').classList.contains('show') ? '' : lt ? 'E · ' + lt : n === 'grace' ? 'E · TALK TO ' + (G.sheet.name.split(' ')[0] || 'HIM').toUpperCase() : n && LOOK[n] ? 'E · ' + LOOK[n][0] : '';
+  if (h.dataset.t !== t) { h.dataset.t = t; h.querySelector('span').textContent = t; h.classList.toggle('show', !!t); }
+  if (on && !tab && !busy && !G.seen && Chapel.where() === 'church' && !(window.Life && Life.busy())) firstVisit();
+  const w = on ? Chapel.where() : (ok3d && Chapel.graceAt && Chapel.graceAt() === 'graves' && (mode === 'talk' || mode === 'call') ? 'graves' : 'church'), pl = $('#place'); if (pl.dataset.w !== w) { pl.dataset.w = w; const p = PLACE[w] || (ok3d && Chapel.areaLabel && Chapel.areaLabel()) || PLACE.church; pl.querySelector('span').innerHTML = esc(p[0]) + '<small>' + esc(p[1]) + '</small>'; }
+}, 140);
+setInterval(() => { if (ok3d && mode === 'room') { const a = Chapel.at(); if (!G.at || a.x !== G.at.x || a.z !== G.at.z || a.yaw !== G.at.yaw) { G.at = a; save(); } } }, 3000);   // where she stands is remembered
+
+/* a call: you talk out loud, he answers out loud. One turn at a time: the microphone and his voice cannot be on together. */
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const talkOn = v => { v = !!v && mode === 'call' && C.state !== 'off'; document.body.classList.toggle('speaking', v); if (ok3d) Chapel.setTalking(v); };
+function micLabel() {
+  const st = C.state;
+  $('#cMic span').textContent = st === 'listening' ? (C.ds === 'listening' ? 'LISTENING… TAP WHEN DONE' : C.ds === 'finishing' ? 'GOT IT…' : 'OPENING THE MIC…') : ({ idle: 'TAP TO TALK', thinking: 'HE IS THINKING…', speaking: C.d ? 'HE IS TALKING… TAP TO ANSWER' : 'HE IS TALKING…', ringing: 'RINGING…' }[st] || '');
+  $('#cWhat').textContent = { idle: 'YOUR TURN', listening: 'LISTENING', thinking: 'THINKING', speaking: 'TALKING', ringing: 'RINGING' }[st] || '';
+  const h = $('#cHear'); h.hidden = !(st === 'idle' && C.last && C.tts && !C.mute); h.classList.toggle('hot', C.locked); h.querySelector('span').textContent = C.locked ? 'TAP TO HEAR HIM' : 'HEAR HIM AGAIN';
+}
+const cset = st => { C.state = st; document.body.dataset.call = st; micLabel(); };
+function selfFrame() { const on = mode === 'call' && ok3d && Chapel.has('player'); $('#cSelf').style.display = on ? '' : 'none'; if (!ok3d) return; if (!on) { Chapel.selfView(null); return; } const r = $('#cSelf').getBoundingClientRect(); Chapel.selfView({ x: r.left + 3, y: r.top + 3, w: r.width - 6, h: r.height - 6 }); }
+addEventListener('resize', () => { if (mode === 'call') selfFrame(); });
+function ring() { if (!G.set.sound) return; try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); const t0 = actx.currentTime + 0.05; for (const k of [0, 0.7]) for (const f of [440, 480]) { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0 + k); g.gain.linearRampToValueAtTime(0.028, t0 + k + 0.03); g.gain.setValueAtTime(0.028, t0 + k + 0.42); g.gain.linearRampToValueAtTime(0.0001, t0 + k + 0.48); o.connect(g).connect(actx.destination); o.start(t0 + k); o.stop(t0 + k + 0.5); } } catch (_) { } }
+function voiceTrouble(e) {
+  const c = e && e.code, why = e && e.reason;
+  if (c === 'stopped') { if (why === 'viewer_stopped') C.locked = true; return; }
+  if (c === 'busy') return;
+  if (c === 'no_gesture') { C.locked = true; toast('His voice is paused. Press TAP TO HEAR HIM to turn it back on.', 6000); return; }
+  if (c === 'not_granted' || c === 'unavailable') { C.mute = true; toast('His voice is switched off for this game here, so his words are shown instead.', 6000); return; }
+  toast(c === 'rate_limited' ? 'His voice needs a short rest. His words are on the screen.' : 'His voice cut out for a moment. His words are on the screen.');
+}
+function voiceLine(text) {   // he says it out loud, and the words stay on the screen. Nothing is awaited before the voice is asked for, so a click can ask for it directly.
+  $('#cHim').textContent = text; C.last = text; const mine = ++C.n, t = C.tts; cset('speaking');
+  const done = () => { if (C.n !== mine) return; talkOn(false); if (C.state === 'speaking') cset('idle'); };
+  if (!t || C.mute) { talkOn(true); return pause(Math.min(9000, 900 + text.length * 55)).then(done); }
+  return t.speak(text, vopt()).then(() => { C.locked = false; done(); }, e => { if (C.n === mine) voiceTrouble(e); done(); });
+}
+function micTrouble(c) {
+  if (!c || /^(stopped|viewer_stopped|hidden|dismissed|time_limit)$/.test(c) || Date.now() - C.mt < 1500) return; C.mt = Date.now();
+  if (c === 'unavailable') { C.d = null; document.body.classList.add('nomic'); toast('Talking out loud is not available in this window, so type to him instead.', 6000); micLabel(); }
+  else if (c === 'not_granted') toast('The microphone is switched off for this game, so type to him instead. You can switch it back on in the game\'s Permissions menu.', 8000);
+  else toast(c === 'rate_limited' ? 'The microphone is busy for a moment. Try again shortly.' : 'The microphone did not start. Tap to try again.');
+}
+function wire() {
+  const d = C.d; if (!d) return;
+  d.onPartial(p => { const t = (p && p.text) || ''; if (C.state !== 'listening' || !t) return; clearTimeout(C.quiet); clearTimeout(C.none); $('#cYou').textContent = (C.heard + ' ' + t.trim()).trim(); });
+  d.onFinal(p => { if (C.state !== 'listening') return; C.heard = (C.heard + ((p && p.text) || '')).replace(/^\s+/, ''); $('#cYou').textContent = C.heard; clearTimeout(C.quiet); clearTimeout(C.none); if (!C.closing && C.heard.trim()) C.quiet = setTimeout(() => hearDone(), 1600); });
+  d.onState(p => { const st = (p && p.state) || 'idle'; C.ds = st; if (C.state !== 'listening') return;
+    if (st === 'listening') { clearTimeout(C.none); C.none = setTimeout(() => hearDone(), 15000); }
+    if (st === 'idle' && !C.closing) { hearDone(true); micTrouble(p.reason); }
+    micLabel(); });
+}
+function hear() {   // straight from a click or a key press, as the microphone needs; nothing is awaited before start()
+  const d = C.d; if (mode !== 'call' || !d || busy || (C.state !== 'idle' && C.state !== 'speaking')) return;
+  if (C.state === 'speaking' && C.tts) C.tts.stop().catch(() => { });   // she is answering: he stops talking
+  C.n++; talkOn(false); C.heard = ''; C.ds = 'starting'; $('#cYou').textContent = ''; clearTimeout(C.quiet); clearTimeout(C.none); cset('listening');
+  d.start().catch(e => { const c = e && e.code; if (c === 'stopped') return; if (C.state === 'listening' && !C.closing) { clearTimeout(C.none); cset('idle'); } micTrouble(c || 'upstream_error'); });
+}
+async function hearDone(already) {
+  if (C.state !== 'listening' || C.closing) return; C.closing = true; clearTimeout(C.quiet); clearTimeout(C.none);
+  if (!already) { try { await C.d.stop(); } catch (_) { } }
+  C.closing = false; if (C.state !== 'listening' || mode !== 'call') return;
+  const text = C.heard.trim(); C.heard = ''; if (!text) { $('#cYou').textContent = ''; cset('idle'); return; } callSay(text);
+}
+async function callSay(text) {
+  text = String(text || '').trim().slice(0, 300); if (!text || mode !== 'call' || busy || C.state === 'off' || C.state === 'ringing' || C.state === 'thinking') return;
+  if (C.state === 'speaking' && C.tts) C.tts.stop().catch(() => { });
+  C.n++; talkOn(false); busy = true; cset('thinking'); $('#cYou').textContent = text; $('#cHim').textContent = '';
+  const id = C.id, r = await turn(text, t => { const p = partial(t); if (p && mode === 'call' && C.id === id) $('#cHim').textContent = p; });
+  if (C.id !== id || mode !== 'call') return; busy = false; voiceLine(r.say);
+}
+async function startCall() {
+  if (busy || C.state !== 'off' || (mode !== 'room' && mode !== 'talk')) return;
+  if (T.t) { T.n = T.full.length; T.final = true; tick(); }   // whatever he was typing out is finished first
+  const id = ++C.id; C.mute = false; C.last = ''; C.heard = ''; C.closing = false;
+  setMode('call'); $('#cName').textContent = G.sheet.name.toUpperCase(); $('#cYou').textContent = ''; $('#cHim').textContent = ''; $('#cTime').textContent = '00:00'; $('#cLook').textContent = G.set.look3d ? 'SHOW HIS SPRITE' : 'SHOW HIS 3D FACE';
+  const t0 = Date.now(); C.tick = setInterval(() => { const n = Math.floor((Date.now() - t0) / 1000); $('#cTime').textContent = String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }, 500);
+  cset('ringing'); gauges(); selfFrame(); showMood('smile', true); ring(); if (C.d && C.d.prepare) C.d.prepare();   // (Mic for Aura wakes up while it rings)
+  if (!C.tts) cap('tts').then(() => { if (C.id === id && !C.tts && mode === 'call') toast('This window cannot play his voice, so his words are shown instead. The main window of the Claude desktop app can, and so can Chrome.', 8000); });
+  await pause(1500); if (C.id !== id || mode !== 'call') return; if (ok3d) Chapel.wave(2.4);
+  const hi = G.obs > 60 ? 'You called. I knew you would, little lamb. Let me see your face.' : G.love > 50 ? 'There you are. I was hoping to hear your voice tonight.' : 'A call, at this hour? Let me look at you, little lamb.';
+  G.log.push({ who: 'him', text: hi, mood: 'smile' }); G.seen = true; save(); voiceLine(hi);
+}
+function stopCall() {   // everything a call holds open is let go; the page then goes wherever it was headed
+  if (C.state === 'off') return; clearInterval(C.tick); clearTimeout(C.quiet); clearTimeout(C.none); C.n++; C.id++; C.state = 'off'; C.closing = false; delete document.body.dataset.call; busy = false; document.body.classList.remove('busy');
+  try { if (C.d && C.d.active()) C.d.stop().catch(() => { }); } catch (_) { } try { if (C.tts) C.tts.stop().catch(() => { }); } catch (_) { }
+  talkOn(false); if (ok3d) Chapel.selfView(null); save();
+}
+function endCall() { if (C.state === 'off') return; setMode('room'); ready(); }
+const micTap = () => { if (C.state === 'idle' || C.state === 'speaking') hear(); else if (C.state === 'listening') hearDone(); };
+$('#callBtn').onclick = startCall; $('#cEnd').onclick = endCall; $('#cMic').onclick = micTap;
+$('#cHear').onclick = () => { if (C.state === 'idle' && C.last) voiceLine(C.last); };
+$('#cType').onkeydown = async e => { e.stopPropagation(); if (e.key !== 'Enter') return; const t = $('#cType').value.trim(); if (!t || busy || C.closing || !/^(idle|speaking|listening)$/.test(C.state)) return; $('#cType').value = '';
+  if (C.state === 'listening') { C.closing = true; clearTimeout(C.quiet); clearTimeout(C.none); try { await C.d.stop(); } catch (_) { } C.closing = false; C.heard = ''; if (C.state !== 'listening' || mode !== 'call') return; cset('idle'); }
+  callSay(t); };
+$('#cLook').onclick = () => { G.set.look3d = !G.set.look3d; save(); $('#cLook').textContent = G.set.look3d ? 'SHOW HIS SPRITE' : 'SHOW HIS 3D FACE'; showMood(curMood, true); };
+$$('#call button').forEach(b => b.addEventListener('click', () => b.blur()));
+addEventListener('keydown', e => { if (mode !== 'call' || e.code !== 'Space' || e.repeat || tab || /INPUT|TEXTAREA|BUTTON|SELECT/.test((document.activeElement || {}).tagName || '')) return; e.preventDefault(); micTap(); });
+cap('tts').then(t => { C.tts = t; if (t) try { t.onState(p => { if (p && p.reason === 'viewer_stopped') C.locked = true; if (mode === 'call' && C.state !== 'off') { talkOn(p && p.state === 'speaking'); micLabel(); } }); } catch (_) { } });
+cap('dictation').then(d => { C.d = d; document.body.classList.toggle('nomic', !d); wire(); micLabel(); });
+
+/* the menu */
+let tab = '', emoSel = '', prevUrl = '';
+async function emoEdit() {   // the box under the list: the chosen emote, moving, with its name and the words he goes by
+  const box = $('#emoEd'); if (!box) return; if (prevUrl) { URL.revokeObjectURL(prevUrl); prevUrl = ''; } const id = emoSel, e = EMO[id]; if (!e) { box.innerHTML = ''; return; }
+  const own = HAS.has(id); let src = 'sprites/' + id + '.webm', vid = true;
+  if (own) { const f = await kept('spr:' + id); if (emoSel !== id) return; if (f && f.blob) { src = prevUrl = URL.createObjectURL(f.blob); vid = /^video\//.test(f.type || f.blob.type || '') || /\.(mp4|webm|mov|m4v)$/i.test(f.name || ''); } }
+  box.innerHTML = `<div class="ed"><div class="prev">${vid ? `<video src="${src}" muted loop autoplay playsinline></video>` : `<img src="${src}" alt="">`}</div><div class="edf"><label>NAME${e.built ? ' (came with the game)' : ' (one word he picks it by)'}</label><input type="text" id="eId" maxlength="24" value="${esc(id)}"${e.built ? ' disabled' : ''}><label>WHEN HE USES IT</label><textarea id="eHint" rows="2" maxlength="140" placeholder="A few words: what he is doing and feeling">${esc(e.hint)}</textarea><label>HIS 3D FACE FOR IT</label><span class="seg">${FACES.map(f => `<button data-face="${f}" class="${e.face === f ? 'on' : ''}">${f}</button>`).join('')}</span><div class="row"><button class="mini" id="eFile">${own || !e.built ? 'CHANGE THE FILE' : 'USE MY OWN FILE'}</button>${e.built ? (own ? '<button class="mini" id="eDel">PUT THE FIRST ONE BACK</button>' : '') : '<button class="mini" id="eDel">DELETE IT</button>'}</div></div></div>`;
+  const put = () => { G.emo[id] = { face: EMO[id].face, hint: EMO[id].hint }; save(); };
+  $('#eHint').oninput = ev => { EMO[id].hint = ev.target.value.replace(/\s+/g, ' ').slice(0, 140); put(); };
+  $$('#emoEd [data-face]').forEach(x => x.onclick = () => { EMO[id].face = x.dataset.face; put(); $$('#emoEd [data-face]').forEach(y => y.classList.toggle('on', y === x)); if (curMood === id && ok3d) Chapel.setMood(EMO[id].face); });
+  $('#eId').onchange = async ev => { const nu = await renameEmote(id, ev.target.value); emoSel = nu; panel('sprites'); };
+  $('#eFile').onclick = () => { $('#fSpr').dataset.mood = id; $('#fSpr').multiple = false; $('#fSpr').click(); };
+  if ($('#eDel')) $('#eDel').onclick = async () => { await dropSprite(id); if (!EMO[id]) emoSel = ''; panel('sprites'); };
+}
+function panel(t) {
+  tab = t; $('#panel').classList.toggle('on', !!t); $('#pbody').classList.toggle('em', t === 'sprites'); $$('#panel header button').forEach(b => b.classList.toggle('on', b.dataset.tab === t && !!t)); const b = $('#pbody'); KEYS.clear(); feed(); if (!t) { unfocus(); if (ok3d) Chapel.setMode(eng(mode)); return; }
+  if (t === 'file') { const f = [['name', 'HIS NAME', 1], ['title', 'HIS TITLE (under his name)', 1], ['who', 'WHO HE IS', 4], ['talk', 'HOW HE TALKS', 4], ['loves', 'WHAT MAKES HIM FALL FOR YOU', 3], ['snaps', 'WHAT MAKES HIM SNAP', 3], ['secret', 'HIS SECRET', 3], ['player', 'WHO YOU ARE', 2], ['opening', 'HIS FIRST LINE', 3]];
+    b.innerHTML = '<p>This is his brain. Write it in your own words and he will act like it. It is saved as you type.</p>' + f.map(([k, l, r]) => `<label>${l}</label>` + (r === 1 ? `<input type="text" data-k="${k}" value="${esc(G.sheet[k])}">` : `<textarea rows="${r}" data-k="${k}">${esc(G.sheet[k])}</textarea>`)).join('') + '<div class="row"><button class="mini" id="shReset">PUT THE STARTER TEXT BACK</button></div>';
+    $$('#pbody [data-k]').forEach(i => i.oninput = () => { G.sheet[i.dataset.k] = i.value.slice(0, 1200); save(); if (mode === 'talk') $('#name span').innerHTML = esc(G.sheet.name.toUpperCase()) + '<small>' + esc(G.sheet.title) + '</small>'; });
+    $('#shReset').onclick = () => { G.sheet = Object.assign({}, SHEET); save(); panel('file'); }; }
+  if (t === 'sprites') { const ids = Object.keys(EMO); if (!EMO[emoSel]) emoSel = '';
+    b.innerHTML = `<p>Each emote is a moving picture of him with a name. When he speaks he picks the one that fits, going by its name and the few words about it. There are ${ids.length} now. Click one to see it.</p><div class="row"><button class="mini" id="sprMany">ADD EMOTES</button><span>One file or many: videos (MP4), GIFs or pictures of him on flat bright pink or green.</span></div><div class="grid">` + ids.map(id => `<div class="cell has${HAS.has(id) ? ' mine' : ''}${id === emoSel ? ' sel' : ''}" data-m="${esc(id)}"><img loading="lazy" alt="" ${HAS.has(id) ? `data-th="${esc(id)}"` : `src="sprites/${esc(id)}.jpg"`}><b>${esc(id.toUpperCase())}</b></div>`).join('') + '</div><div id="emoEd"></div>';
+    $$('#pbody img[data-th]').forEach(async im => { const id = im.dataset.th; if (THUMB[id] === undefined) { const f = await kept('spr:' + id); THUMB[id] = (f && f.thumb) || ''; } if (THUMB[id]) im.src = THUMB[id]; });
+    $$('#pbody .cell').forEach(c => c.onclick = () => { emoSel = c.dataset.m; $$('#pbody .cell').forEach(x => x.classList.toggle('sel', x === c)); emoEdit(); if (mode === 'talk' && !busy) showMood(emoSel, true); });
+    $('#sprMany').onclick = () => { delete $('#fSpr').dataset.mood; $('#fSpr').multiple = true; $('#fSpr').click(); }; emoEdit(); }
+  if (t === 'town') {
+    b.innerHTML = '<p>The things you can walk up to in Aura, and what you find when you press E. These are only starter words: write your own and they are saved as you type. An empty box brings the starter words back.</p>' + Object.keys(LOOK).map(k => `<label>${esc(LOOK[k][0])}</label><textarea rows="2" maxlength="300" data-look="${k}" placeholder="${esc(LOOK[k][1])}">${esc(G.look[k] || '')}</textarea>`).join('') + '<p>Tell Claude what else Aura should have: more streets, shops you can enter, people to meet.</p>';
+    $$('#pbody [data-look]').forEach(i => i.oninput = () => { const v = i.value.slice(0, 300); if (v.trim()) G.look[i.dataset.look] = v; else delete G.look[i.dataset.look]; save(); }); }
+  if (t === 'set') { const seg = (k, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-set="${k}" data-v="${v}" class="${String(G.set[k]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+    if (!/^(easy|normal|hard)$/.test(G.set.diff || '')) G.set.diff = 'normal'; if (!/^(auto|smooth|balanced|pretty|canvas)$/.test(G.set.gfx || '')) G.set.gfx = 'auto';
+    b.innerHTML = `<div class="row"><span>Your 3D packs</span><button class="mini" id="packDl">📦 Download all</button> <button class="mini" id="codeDl">💾 Download the code</button></div><p id="packSay" style="font-size:13px;margin:-2px 0 10px">Every 3D pack in the game (the ones it came with and the ones you added), saved as zip files you can use in another copy of the game. 💾 saves the game's code and data files (no pictures or sounds) in one zip.</p><div class="row"><span>Multiplayer</span>${seg('online', [['true', 'On'], ['false', 'Off']])}</div><p style="font-size:13px;margin:-2px 0 10px">Other people playing right now walk around in your world, and you in theirs: press Enter to chat, 🌐 at the top to see who is on. Each of you keeps your own game. It works when you are signed in to Claude.</p><div class="row"><span>AI controls</span>${seg('aic', [['false', 'Off'], ['true', 'On']])}</div><p style="font-size:13px;margin:-2px 0 10px">For Copilot or another AI helper playing the game: big buttons for walking, turning and E, a list of what is nearby, places to go, and a box to type what to do ("talk to linda"). You can also turn them on by adding #ai to the end of the game's link.</p><div class="row"><span>Difficulty</span>${seg('diff', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']])}</div><p style="font-size:13px;margin:-2px 0 10px">${G.set.diff === 'easy' ? 'Easy: hits hurt you half as much, your spells are stronger, your sanity drops more slowly, your hearts come back faster, and a helper tells you what to do (press H to ask it anything).' : G.set.diff === 'hard' ? 'Hard: hits hurt you more, your spells are weaker, and your sanity drops faster.' : 'Normal: the game as it was made. Easy adds a helper and gentler fights; Hard makes fights and sanity tougher.'}</p><div class="row"><span>His brain</span>${seg('brain', [['fable', 'Fable (smartest)'], ['quick', 'Quicker']])}</div><div class="row"><span>When your Claude runs out</span>${seg('apikey', [['off', 'Wait'], ['backup', 'Use my API key'], ['always', 'Always my key']])}</div><p id="apiSay" style="font-size:13px;margin:-2px 0 10px">${(G.set.apikey || 'off') === 'off' ? 'Wait: the game uses your Claude plan only. To keep playing when it runs out, install the Claude for Aura extension in the Claude desktop app and put your own Anthropic API key in it, then pick Use my API key. (API use is paid separately, at console.anthropic.com.)' : 'Checking on Claude for Aura…'}</p><div class="row"><span>Read his lines aloud when you chat</span>${seg('voice', [[true, 'On'], [false, 'Off']])}</div><div class="row"><span>His voice</span>${seg('tvoice', [['buttery', 'Buttery'], ['airy', 'Airy'], ['glassy', 'Glassy'], ['rounded', 'Rounded']])}</div><div class="row"><span>How fast he talks</span>${seg('trate', [[0.82, 'Slow'], [0.92, 'Calm'], [1.05, 'Normal']])}</div><div class="row"><span>Little sounds (typing, picking things up)</span>${seg('sound', [[true, 'On'], [false, 'Off']])}</div><div class="row"><span>Music</span>${seg('music', [[true, 'On'], [false, 'Off']])}</div><div class="row"><span>Nature sounds</span>${seg('amb', [[true, 'On'], [false, 'Off']])}</div><div class="row"><span>Graphics (if the game is laggy, pick Smooth)</span>${seg('gfx', [['auto', 'Auto'], ['smooth', 'Smooth'], ['balanced', 'Balanced'], ['pretty', 'Pretty'], ['canvas', 'Canvas']])}</div><p style="font-size:13px;margin:-2px 0 10px">${ok3d && Chapel.renderer && Chapel.renderer() === 'canvas' && G.set.gfx !== 'canvas' ? 'This browser has no WebGL, so the canvas painter is drawing the game: it works on any computer, a little softer and slower. ' : ''}${G.set.gfx === 'canvas' ? 'Canvas: the game is drawn without WebGL, by the canvas painter (for browsers where WebGL is missing or broken). It is softer and slower than the others. Pick another one to go back (the game restarts to switch).' : G.set.gfx === 'smooth' ? 'Smooth: fewer pixels, no glow, no reflections in mirrors, and faraway things are left out. Best for laptops.' : G.set.gfx === 'pretty' ? 'Pretty: as sharp as your screen allows, with mirrors and glow. Needs a strong computer.' : G.set.gfx === 'balanced' ? 'Balanced: a little softer than Pretty, and much lighter on your computer.' : 'Auto: starts on Balanced, and switches to Smooth by itself if the game runs slowly.' + (G.set.gfxAuto === 'smooth' ? ' (It is on Smooth now.)' : '')}</p><div class="row"><span>Glow on lights (turn off if the game runs slowly)</span>${seg('fx', [[true, 'On'], [false, 'Off']])}</div><div class="row"><span>Text speed</span>${seg('speed', [[1, 'Slow'], [2, 'Normal'], [3, 'Fast']])}</div><div class="row"><span>Season (how Aura looks)</span>${seg('season', [['auto', 'Follow the calendar'], ['summer', '☀️ Summer'], ['fall', '🍂 Fall'], ['winter', '❄️ Winter']])}</div>
+      <div class="row"><span>Keep a copy of your game</span><button class="mini" id="bkCopy">COPY MY SAVE</button><button class="mini" id="bkPaste">LOAD A SAVE</button></div><div id="bkBox" style="display:none"><textarea id="bkText" rows="4" placeholder="Paste a save here"></textarea><div class="row"><button class="mini" id="bkLoad">LOAD THIS SAVE</button><span id="bkSay" style="font-size:13px"></span></div></div><p style="font-size:13px">COPY MY SAVE puts your whole game on the clipboard as text: paste it into a note or an email to yourself to keep it safe. LOAD A SAVE brings one back. Your 3D files stay in this browser and are not part of the save.</p>
+      <div class="row"><button class="mini" id="again">WATCH THE OPENING AGAIN</button><button class="mini" id="wipeAll">START OVER</button></div><p>He answers through your own Claude account, so no key is needed. The four voices are the ones Claude has; pick the one that sounds most like him. Starting over keeps his file, his sprites and the 3D files.</p>`;
+    if ((G.set.apikey || 'off') !== 'off') apiStatus().then(t => { const e = $('#apiSay'); if (e) e.textContent = t; });
+    $$('#pbody [data-set]').forEach(x => x.onclick = () => { const k = x.dataset.set, v = x.dataset.v; if (k === 'gfx' && (v === 'canvas') !== (G.set.gfx === 'canvas')) { G.set.gfx = v; save(); toast(v === 'canvas' ? 'Switching to the canvas painter: the game restarts in a moment…' : 'Switching back to WebGL: the game restarts in a moment…', 3000); setTimeout(() => location.reload(), 1300); return; } G.set[k] = k === 'brain' || k === 'tvoice' || k === 'season' || k === 'diff' || k === 'gfx' || k === 'apikey' ? v : k === 'speed' || k === 'trate' ? +v : v === 'true'; save(); panel('set'); if (((k === 'voice' && G.set.voice) || k === 'tvoice' || k === 'trate') && C.tts && C.state !== 'listening') { C.n++; if (C.state === 'speaking') cset('idle'); C.tts.speak('I am listening, little lamb.', vopt()).then(() => { C.locked = false; micLabel(); }, () => { }); } });
+    $('#bkCopy').onclick = async () => { const t = JSON.stringify(G); try { await navigator.clipboard.writeText(t); $('#bkBox').style.display = 'none'; toast('Your save is copied (' + Math.max(1, Math.round(t.length / 1024)) + ' KB). Paste it somewhere safe, like a note or an email to yourself.', 5200); } catch (_) { $('#bkBox').style.display = 'block'; $('#bkText').value = t; $('#bkText').select(); $('#bkSay').textContent = 'Press Ctrl+C to copy it, then keep it somewhere safe.'; } };
+    $('#bkPaste').onclick = () => { $('#bkBox').style.display = 'block'; $('#bkText').value = ''; $('#bkText').focus(); $('#bkLoad').dataset.sure = ''; $('#bkLoad').textContent = 'LOAD THIS SAVE'; $('#bkSay').textContent = 'Paste your save into the box, then press LOAD THIS SAVE.'; };
+    $('#bkLoad').onclick = () => { let g = null; try { g = JSON.parse($('#bkText').value.trim()); } catch (_) { } if (!g || typeof g !== 'object' || !g.sheet || !g.set) { $('#bkSay').textContent = 'That does not look like a Fractured Light save. Paste the whole thing.'; return; }
+      if (!$('#bkLoad').dataset.sure) { $('#bkLoad').dataset.sure = '1'; $('#bkLoad').textContent = 'YES, REPLACE MY GAME'; $('#bkSay').textContent = 'This replaces the game you have now' + (g.life ? ' with day ' + g.life.day + ' of the saved one' : '') + '. Press again to be sure.'; return; }
+      try { localStorage.setItem(SAVEK, JSON.stringify(g)); } catch (_) { $('#bkSay').textContent = 'This browser would not keep it. Try again in a moment.'; return; } G = g; $('#bkSay').textContent = 'Loading your save...'; setTimeout(() => { try { location.reload(); } catch (_) { } }, 150); setTimeout(() => { $('#bkSay').textContent = 'Your save is in. Close the game and open it again to play it.'; }, 3000); };
+    $('#again').onclick = () => { panel(''); again(); }; $('#wipeAll').onclick = () => { panel(''); const s = G.sheet, st = G.set, kw = G.wave, ke = G.emo, kl = G.look; G = fresh(); G.sheet = s; G.set = st; G.wave = kw; G.emo = ke; G.look = kl; save(); if (ok3d) Chapel.home(); setMode('title'); ready(); }; }
+  if (t === 'wave') { const sl = [['height', 'HOW HIGH HIS ARM IS'], ['bend', 'HOW BENT HIS ELBOW IS'], ['forward', 'HOW FAR FORWARD HIS ARM IS'], ['speed', 'HOW FAST HE WAVES'], ['wide', 'HOW WIDE HE WAVES'], ['tilt', 'HOW MUCH HIS HEAD TILTS']];
+    b.innerHTML = '<p>Shape his wave. Drag a slider and he shows you. It is saved as you drag, and the opening uses it.</p>' + sl.map(([k, l]) => `<label>${l}</label><input type="range" min="0" max="100" value="${G.wave[k]}" data-w="${k}">`).join('') + '<div class="row"><button class="mini" id="wvGo">WAVE AGAIN</button><button class="mini" id="wvBack">PUT IT BACK</button></div><p>Close this menu to go back to him.</p>';
+    $$('#pbody [data-w]').forEach(i => i.oninput = () => { G.wave[i.dataset.w] = +i.value; save(); applyWave(); if (ok3d) Chapel.wave(2.6); });
+    $('#wvGo').onclick = () => { if (ok3d) Chapel.wave(3.2); }; $('#wvBack').onclick = () => { G.wave = Object.assign({}, WAVE); save(); applyWave(); panel('wave'); if (ok3d) Chapel.wave(3.2); };
+    if ((mode === 'talk' && !busy) || mode === 'call') setMode('room'); if (ok3d) { Chapel.setMode('wave'); Chapel.wave(3.2); } }
+  else if (ok3d) Chapel.setMode(eng(mode));
+}
+$('#menuBtn').onclick = () => panel(tab ? '' : 'file'); $$('#panel header button').forEach(b => b.onclick = () => panel(b.dataset.tab));
+$('#toTitle').onclick = () => {   // back to the title screen, keeping her game: Continue brings her back to where she stood
+  if (window.Life && Life.busy && Life.busy()) { toast('Finish what you are doing first, then try again.'); return; }
+  panel(''); if (ok3d && mode !== 'title') { const a = Chapel.at(); if (a && isFinite(a.x)) G.at = a; } save(); if (ok3d) Chapel.home(); setMode('title'); ready(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && tab) { e.preventDefault(); panel(''); } });
+
+/* her characters are kept on the game's own shelf too (cast.json says which file is whose): a browser that does not have one yet fetches it from there once, and from then on it is kept here like any other */
+let CASTJ = null; async function castList() { if (CASTJ) return CASTJ; try { const r = await fetch('cast.json'); CASTJ = r.ok ? await r.json() : []; } catch (_) { CASTJ = []; } if (!Array.isArray(CASTJ)) CASTJ = []; return CASTJ; }
+function castOpen(ab, seed, n) {   // the character files on the shelf are locked (a file pulled off it is no use as a model): the game opens them here
+  const u = new Uint8Array(ab.slice(0, n || ab.byteLength)); let x = seed >>> 0; for (let i = 0; i < u.length; i++) { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; x >>>= 0; u[i] ^= x & 255; } return u.buffer;
+}
+async function castPlan(only) {   // which of her characters this browser still has to fetch from the shelf
+  const list = await castList(), have = new Set(await keptKeys()), todo = [];
+  for (const e of list) { if (only && !only.includes(e.k)) continue; if (!have.has(e.k)) { todo.push(e); continue; }
+    { const r = await kept(e.k); if (r && !r.own && ((r.v || 0) < (e.v || 0) || (!e.pub && r.blob && e.size && r.blob.size !== e.size))) todo.push(e); } }   /* (e.pub: the outfit-safe copy for visitors: a browser that already keeps her own original keeps it) */   /* (a character that was given a newer look in the game, or whose kept copy is not the file the game has now, is fetched again; one she added by hand is hers and stays) */
+  return todo;
+}
+async function castIn(only) {
+  const todo = await castPlan(only); let n = 0;
+  if (!todo.length) return 0; holdOn(); const t = $('#tnote'), was = t.textContent;
+  for (const e of todo) { t.textContent = 'Bringing your characters into this browser… ' + (n + 1) + ' of ' + todo.length + ' (only the first time)'; ldLine('Bringing ' + ((CAST[e.k.slice(4)] || 'everyone').replace(/\s*\(.*$/, '').replace(/:.*$/, '')) + ' into this browser…');
+    try { const bufs = []; for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, r = await fetch('/_blob/' + id); if (!r.ok) throw 0; let ab; if (pt && pt.j) { const j = await r.json(), s = atob(j.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ab = u.buffer; } else ab = await r.arrayBuffer(); if (cut) ab = ab.slice(cut); if (pt && pt.x) ab = castOpen(ab, pt.x, pt.n); bufs.push(ab); }   /* (pt.x: a locked file, opened here) */   /* (a second half wears a little glTF header to be stored: it comes off here) */
+      const blob = new Blob(bufs); if (blob.size !== e.size) throw 0; await keep(e.k, { blob, name: e.name, v: e.v || 0 }); castNote(e.k, e.name); n++; } catch (_) { } ldStep('fetch', '', e.size || 3e6); }
+  t.textContent = was; return n;
+}
+/* start: bring back what this browser kept */
+async function sprStart() {   // which emotes have a file of her own here; then the two he opens with are made ready
+  const keys = await tx('readonly', st => st.getAllKeys()).catch(() => []); for (const k of keys || []) if (typeof k === 'string' && k.slice(0, 4) === 'spr:') HAS.add(k.slice(4));
+  await loadSprite('smile'); loadSprite('neutral'); setTimeout(warm, 2500);
+}
+(async () => {
+  setMode('title'); ready(); gauges(); setTimeout(() => $('#fade').classList.add('off'), 150);
+  if (!ok3d) { $('#tnote').textContent = window.Chapel ? 'This browser has no 3D graphics, so it cannot draw the game\'s 3D world. The game itself is fine: open this link in Chrome or Edge on a computer or laptop. (There, “Use graphics acceleration when available” has to be on, under Settings, System.)' : 'The 3D part of the game did not finish loading. Reload the page to try again.'; sprStart(); ldEnd(); return; }   // (said plainly, so that nobody takes it for a broken game: a remote or cloud browser often has no 3D at all)
+  Chapel.sleep(true);   // (the loading screen covers the world: it is not drawn until she can see it, and the unpacking goes faster)
+  const ROLES = ['mom', 'dad', 'luke', 'john', 'linda', 'asrathazul', 'rot', 'asrath', 'gabriel', 'michael', 'amanda', 'rosie', 'lilac', 'peregrine', 'penelope', 'aphrodite', 'cupid', 'valentine', 'melanie', 'melaniew', 'mackov', 'robert', 'robertw', 'jacob', 'jacobc', 'jessica', 'jessdad', 'april', 'devon', 'eclipse', 'gable', 'theo', 'goldie', 'ivy', 'celeste', 'jesse', 'ambrose'];
+  ldStage('cast', 30, 2 + ROLES.length); ldStage('world', 45, 0); ldStage('warm', 8, 1);
+  const short = role => (CAST[role] || role).replace(/\s*\(.*$/, '').replace(/:.*$/, '');
+  const worn = role => { const o = G.life && G.life.fits && G.life.fits.on; return o && o[role] ? 'fit:' + role + ':' + o[role] : ''; };   // (each comes back in what they were last wearing)
+  const back = async role => { try { const f = (worn(role) && await kept(worn(role))) || await kept('vrm:' + role); if (f && f.blob) await addVrm(role, new File([f.blob], f.name || role + '.vrm'), true); } catch (_) { } ldStep('cast', role === 'grace' ? 'Waking the pastor…' : role === 'player' ? 'Finding Kitty…' : 'Waking ' + short(role) + '…'); };
+  try {
+    { const need = await castPlan(); if (need.length) ldStage('fetch', 40, need.reduce((a, e) => a + (e.size || 3e6), 0)); }   // (a first visit fetches everyone from the shelf: that counts most)
+    await castIn(['vrm:grace', 'vrm:player']);   // (Kitty and the pastor first: the game needs him to begin)
+    for (const role of ['grace', 'player']) await back(role);
+    ready(); castLine(); if ((await keptKeys()).length) holdOn();
+    const world = (async () => { for (let i = 0; i < 400 && !(window.Life && Life.preload); i++) await new Promise(r => setTimeout(r, 50)); if (window.Life && Life.preload) await Life.preload(); })();   // (the town is unpacked alongside everyone else)
+    await sprStart();
+    if (await castIn()) castLine();   // (and everyone else, while she is on the title or already playing)
+    for (const role of ROLES) await back(role);   // the family, a moment later; then the brothers and the toymakers, if she has made them
+    LD.chars = true;   // (every character in: from here she may skip the rest)
+    await world; if (LD.s.world) LD.s.world.d = LD.s.world.n; ldLine('Lighting the candles…');
+    await Chapel.warm((i, n) => { const w = LD.s.warm; w.n = n; w.d = i; if (i % 12 === 0 || i === n) ldDraw(); });   // every shader made now, not with a stutter later
+  } catch (e) { console.warn(e); }
+  ldEnd();
+})();
+window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return G; }, firstVisit, C, startCall, endCall, callSay, prompt, addVrm, setSprite, dropSprite, newEmote, renameEmote, loadSprite, SPR, EMO, HAS, get curSpr() { return curSpr; }, get curMood() { return curMood; }, showMood, playerSays, newGame, enterTalk, setMode, panel, parse, ending, get mode() { return mode; }, get busy() { return busy; }, set busy(v) { busy = !!v; } };
+</script>
+<script src="pix.js"></script>
+<script>/* MULTIPLAYER ON HER OWN WEBSITE (28 Nov 2026): outside Claude there is no 'room', so the players meet through the Aura Play relay
+   (satan.morningstaraura.org/aura-play, which keeps nothing). The same shape as Claude's room: presence(patch) and onPeers(fn). */
+(function () { if (window.claude || window.__mpRoom) return; var URL = 'wss://satan.morningstaraura.org/aura-play/ws', ws = null, me = {}, cbs = [], peers = {}, mine = null, wait = 2000;
+  /* STRANGER SAFETY (6 Dec): words other players type pass a filter here before the game sees them (names too); mute is in 🌐. */
+  var BAD = /\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+s?|c+o+c+k+s?|p+u+s+s+y+|p+o+r+n+\w*|s+e+x+y?|n+u+d+e+s?|n+a+k+e+d+|r+a+p+e+\w*|n+i+g+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|t+r+a+n+n+y+|w+h+o+r+e+|s+l+u+t+s?|k+y+s+|k+i+l+l+ +y+o+u+r+s+e+l+f+)\b/gi;
+  function soft(t) { return typeof t === 'string' ? t.replace(BAD, function (w) { return new Array(Math.min(w.length, 8) + 1).join('♡'); }) : t; }
+  function clean(p) { try { var q = JSON.parse(JSON.stringify(p)); if (typeof q.n === 'string') q.n = soft(q.n); if (Array.isArray(q.s)) q.s = q.s.map(function (m) { return Array.isArray(m) ? [m[0], soft(m[1])] : m; }); return q; } catch (e) { return {}; } }
+  function tell() { var list = Object.keys(peers).map(function (k) { return { peer: k, presence: peers[k], guest: true }; }); cbs.forEach(function (f) { try { f({ peers: list }); } catch (e) { } }); }
+  function send() { if (ws && ws.readyState === 1 && Object.keys(me).length) try { ws.send(JSON.stringify({ t: 'p', p: me })); } catch (e) { } }
+  function open() { try { ws = new WebSocket(URL); } catch (e) { setTimeout(open, wait); return; }
+    ws.onopen = function () { wait = 2000; send(); };
+    ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m !== 'object') return;
+      if (m.t === 'hi') { mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); }
+      else if (m.t === 'p' && m.id !== mine && m.p && typeof m.p === 'object') { peers[m.id] = clean(m.p); tell(); }
+      else if (m.t === 'bye') { delete peers[m.id]; tell(); } };
+    ws.onclose = function () { peers = {}; tell(); setTimeout(open, wait); wait = Math.min(wait * 2, 30000); }; ws.onerror = function () { }; }
+  window.__mpRoom = { presence: function (patch) { for (var k in patch) me[k] = patch[k]; send(); return Promise.resolve(); }, onPeers: function (fn) { cbs.push(fn); tell(); } };
+  open(); })();</script>
+<script>/* 18+ NOTE (6 Dec): the website is open to anyone, so the first visit shows who the game is for and how to mute. */
+(function () { if (window.claude) return; var k = 'fl18ok'; try { if (localStorage.getItem(k)) return; } catch (e) { }
+  function show() { var d = document.createElement('div'); d.id = 'fl18';
+    d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(20,8,24,.92);display:flex;align-items:center;justify-content:center;font-family:Fredoka,system-ui,sans-serif';
+    d.innerHTML = '<div style="max-width:440px;margin:16px;padding:26px 24px;border-radius:20px;background:#fff0f6;color:#4a1d3a;text-align:center;box-shadow:0 10px 40px #0008">'
+      + '<div style="font-size:30px">🌸 Fractured Light 🌸</div><p style="font-size:17px;line-height:1.45">This game is for players <b>18 and up</b>. It has dark and spooky story moments.</p>'
+      + '<p style="font-size:15px;line-height:1.45">Other people playing right now can walk around and type to you. Be kind! Press <b>🌐</b> to see who is here and <b>mute</b> anyone. Nothing you type is saved.</p>'
+      + '<button id="fl18go" style="font:inherit;font-size:18px;padding:10px 26px;border:0;border-radius:999px;background:#e0569a;color:#fff;cursor:pointer">I am 18+ · Play</button></div>';
+    document.body.appendChild(d); document.getElementById('fl18go').onclick = function () { try { localStorage.setItem(k, '1'); } catch (e) { } d.remove(); }; }
+  if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); })();</script>
+<script src="life.js"></script>
+<link rel="stylesheet" href="cute.css">
+</body>
+</html>
