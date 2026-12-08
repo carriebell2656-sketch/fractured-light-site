@@ -40,6 +40,11 @@
     w.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (_) { } if (m && m.t === 'hi') end('ok', 'CONNECTED in ' + sec(performance.now() - a) + ' · ' + Object.keys(m.peers || {}).length + ' players there now'); };
     w.onclose = e => end('bad', 'CLOSED without hello after ' + sec(performance.now() - a) + ' (code ' + e.code + ')'); setTimeout(() => end('bad', 'NO ANSWER in 20 s'), 20000); });
   jobs.push(meet('online meeting place, straight', 'wss://satan.morningstaraura.org/aura-play/ws')); jobs.push(meet('online meeting place, through this site', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'));
+  const ask = (label, url) => new Promise(done => { const el = mk(label), a = performance.now(), k = 'linetest' + Math.random().toString(36).slice(2) + Date.now().toString(36) + 'abcdefgh', ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000);   // (the plain-request way in, for a browser that gets no WebSocket: one question, then goodbye)
+    fetch(url, { method: 'POST', body: JSON.stringify({ k, p: null }), credentials: 'omit', signal: ac.signal }).then(r => r.ok ? r.json() : Promise.reject(new Error('answer ' + r.status)))
+      .then(j => { el.className = 'ok'; el.textContent = 'ANSWERED in ' + sec(performance.now() - a) + ' · ' + Object.keys(j.peers || {}).length + ' players there now'; try { fetch(url, { method: 'POST', body: JSON.stringify({ k, bye: 1 }), credentials: 'omit', keepalive: true }).catch(() => { }); } catch (_) { } })
+      .catch(e => { el.className = 'bad'; el.textContent = 'FAILED after ' + sec(performance.now() - a) + ' (' + ((e && e.message) || e) + ')'; }).finally(() => { clearTimeout(tm); done(); }); });
+  jobs.push(ask('online meeting place, plain requests, straight', 'https://satan.morningstaraura.org/aura-play/poll')); jobs.push(ask('online meeting place, plain requests, through this site', '/aura-play/poll'));
   await Promise.all(jobs); say('ALL DONE after ' + sec(performance.now() - t0));
 })();
 </script></body></html>

@@ -1148,24 +1148,60 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
 <script src="pix.js"></script>
 <script>/* MULTIPLAYER ON HER OWN WEBSITE (28 Nov 2026): outside Claude there is no 'room', so the players meet through the Aura Play relay
    (satan.morningstaraura.org/aura-play, which keeps nothing). The same shape as Claude's room: presence(patch) and onPeers(fn). */
-(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://satan.morningstaraura.org/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, me = {}, cbs = [], peers = {}, mine = null, wait = 2000; try { if (localStorage.getItem('flMpVia') === 'site') ui = 1; } catch (e) { }   /* (8 Dec: the way that worked last time is tried first) */
+(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://satan.morningstaraura.org/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, wsUp = false, me = {}, cbs = [], peers = {}, mine = null, ghost = null, wait = 2000;
   /* (8 Dec: two ways to the meeting place, tried turn about: straight to it, and through this website's own address, for a browser that may only talk to the site it is on) */
+  /* (8 Dec, later, her ask: a browser whose network lets NO WebSocket through, like Gemini's cloud browser, still meets everyone. After three failed tries (or twelve seconds with no hello) the page asks the
+     same meeting place by plain requests instead: POST .../aura-play/poll about once a second, its own presence going up and everyone else's coming back. Straight first,
+     then through this website's own address. The WebSocket is still tried now and then and taken when it works. state().via names the line: direct, site or http.) */
+  var HURLS = ['https://satan.morningstaraura.org/aura-play/poll', '/aura-play/poll'], hi = 0, H = { run: false, id: null, k: '', t: 0, busy: false, again: false, sleep: false, bad: 0, sig: '', moved: 0, news: 0, fast: '' }, v0 = '', hidAt = document.hidden ? Date.now() : 0;
+  (function () { var a = new Uint8Array(18), i; try { crypto.getRandomValues(a); } catch (e) { for (i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); } for (i = 0; i < a.length; i++) H.k += ('0' + a[i].toString(16)).slice(-2); })();   /* (this page's own key on the plain-request line: made up here, sent with every request, shown to nobody else. It is the player there, so a request whose answer got lost makes no second one) */
+  function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  try { v0 = localStorage.getItem('flMpVia') || ''; if (v0 === 'site') ui = 1; if (localStorage.getItem('flMpHttp') === '1') hi = 1; } catch (e) { }   /* (the way that worked last time is tried first) */
   /* STRANGER SAFETY (6 Dec): words other players type pass a filter here before the game sees them (names too); mute is in 🌐. */
   var BAD = /\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+s?|c+o+c+k+s?|p+u+s+s+y+|p+o+r+n+\w*|s+e+x+y?|n+u+d+e+s?|n+a+k+e+d+|r+a+p+e+\w*|n+i+g+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|t+r+a+n+n+y+|w+h+o+r+e+|s+l+u+t+s?|k+y+s+|k+i+l+l+ +y+o+u+r+s+e+l+f+)\b/gi;
   function soft(t) { return typeof t === 'string' ? t.replace(BAD, function (w) { return new Array(Math.min(w.length, 8) + 1).join('♡'); }) : t; }
   function clean(p) { try { var q = JSON.parse(JSON.stringify(p)); if (typeof q.n === 'string') q.n = soft(q.n); if (Array.isArray(q.s)) q.s = q.s.map(function (m) { return Array.isArray(m) ? [m[0], soft(m[1])] : m; }); return q; } catch (e) { return {}; } }
   function tell() { var list = Object.keys(peers).map(function (k) { return { peer: k, presence: peers[k], guest: true }; }); cbs.forEach(function (f) { try { f({ peers: list }); } catch (e) { } }); }
-  function send() { if (ws && ws.readyState === 1 && Object.keys(me).length) try { ws.send(JSON.stringify({ t: 'p', p: me })); } catch (e) { } }
-  function open() { var got = false, w, tmo; try { w = ws = new WebSocket(URLS[ui % URLS.length]); } catch (e) { ui++; st.fails++; setTimeout(open, wait); return; }
+  function send() { if (wsUp && ws && ws.readyState === 1 && Object.keys(me).length) try { ws.send(JSON.stringify({ t: 'p', p: me })); } catch (e) { } }
+  /* ---- the line of plain requests ---- */
+  function hdelay() { var n = 0, k, now = Date.now(); for (k in peers) n++; var d = !n && now - H.moved > 15000 ? 6000 : now - Math.max(H.moved, H.news) > 60000 ? 3000 : 1200; return document.hidden ? Math.max(d, hidAt && now - hidAt > 120000 ? 30000 : 5000) : d; }   /* (about once a second while someone is there and something happens; slower when all is still, when she is alone, or when the page is not looked at. Each request through the site is one small call of its function, so none is made for nothing) */
+  function hbye() { if (!H.id) return; var b = JSON.stringify({ k: H.k, bye: 1 }), u = HURLS[hi % 2]; H.id = null;
+    try { if (navigator.sendBeacon && navigator.sendBeacon(u, b)) return; } catch (e) { } try { fetch(u, { method: 'POST', body: b, keepalive: true, credentials: 'omit' }).catch(function () { }); } catch (e) { } }
+  function hstop() { if (!H.run) return; H.run = false; clearTimeout(H.t); H.sig = ''; hbye(); }
+  function hstart() { if (H.run || wsUp) return; H.run = true; H.bad = 0; H.sleep = false; hpoll(); }
+  function hpoll() { clearTimeout(H.t); if (!H.run || wsUp) return; if (H.busy) { H.again = true; return; } H.busy = true; H.again = false; H.sleep = false;
+    var u = HURLS[hi % 2], ac = typeof AbortController === 'function' ? new AbortController() : null, tm = setTimeout(function () { try { if (ac) ac.abort(); } catch (e) { } }, H.id ? 6000 : 5000);
+    var done = function () { clearTimeout(tm); H.busy = false; if (!H.run || wsUp) return; if (!H.again && me.on !== 1 && (!H.bad || H.bad >= 3)) { H.sleep = true; return; }   /* (not in the game: nobody to see and nobody sees her, so nothing is asked; presence() wakes it) */
+      H.t = setTimeout(hpoll, H.again ? 150 : H.bad ? (H.id || H.bad > 1 ? Math.min(1500 * H.bad, 10000) : 300) : hdelay()); };
+    var miss = function () { if (H.run && !wsUp) { H.bad++; if (!H.id || H.bad % 2 === 0) hi++;   /* (the other address: at once while there is no line yet, then after every second miss) */
+        if (H.bad >= 3 && st.on && st.via === 'http') { st.on = false; peers = {}; H.sig = ''; H.id = null; tell(); } } done(); };
+    try { fetch(u, { method: 'POST', body: JSON.stringify({ k: H.k, p: Object.keys(me).length ? me : null }), credentials: 'omit', signal: ac ? ac.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) { if (!j || typeof j.id !== 'string') throw new Error('no id');
+        if (H.run && !wsUp) { H.bad = 0; H.id = j.id; mine = j.id; var p = j.peers || {}, sig = JSON.stringify(p), was = st.on && st.via === 'http';
+          if (!was) { keep('flMpVia', 'http'); keep('flMpHttp', hi % 2 ? '1' : '0'); }
+          if (sig !== H.sig) H.news = Date.now(); if (sig !== H.sig || !was) { H.sig = sig; peers = {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); st.on = true; st.via = 'http'; tell(); } }
+        done(); })
+      .catch(miss); } catch (e) { miss(); } }
+  window.addEventListener('pagehide', function () { if (H.run && !wsUp) { H.sig = ''; hbye(); } });   /* (leaving: gone for the others at once, not after the relay's minute and a half) */
+  document.addEventListener('visibilitychange', function () { hidAt = document.hidden ? Date.now() : 0; if (!document.hidden && H.run && !wsUp && !H.sleep && !H.busy) hpoll(); });   /* (looked at again: asked at once) */
+  /* ---- the WebSocket ---- */
+  function later() { setTimeout(function () { if (!wsUp) hstart(); }, 12000); }   /* (or when no hello has come for twelve seconds: a network that lets the tries hang instead of refusing them) */
+  function open() { var got = false, w, tmo; try { w = ws = new WebSocket(URLS[ui % URLS.length]); } catch (e) { ui++; st.fails++; if (st.fails >= 3) hstart(); setTimeout(open, wait); return; }
     tmo = setTimeout(function () { if (!got) { try { w.close(); } catch (e) { } } }, 9000);   // (no hello within nine seconds: the other way is tried)
-    ws.onopen = function () { send(); };
-    ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m !== 'object') return;
-      if (m.t === 'hi') { got = true; clearTimeout(tmo); wait = 2000; st.on = true; st.via = ui % URLS.length ? 'site' : 'direct'; st.fails = 0; try { localStorage.setItem('flMpVia', st.via); } catch (e) { } mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); }
-      else if (m.t === 'p' && m.id !== mine && m.p && typeof m.p === 'object') { peers[m.id] = clean(m.p); tell(); }
+    w.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m !== 'object') return;
+      if (m.t === 'hi') { got = true; wsUp = true; clearTimeout(tmo); wait = 2000; ghost = H.id; hstop(); st.on = true; st.via = ui % URLS.length ? 'site' : 'direct'; st.fails = 0; keep('flMpVia', st.via); mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && k !== ghost && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); send(); }
+      else if (!got) return;
+      else if (m.t === 'p' && m.id !== mine && m.id !== ghost && m.p && typeof m.p === 'object') { peers[m.id] = clean(m.p); tell(); }
       else if (m.t === 'bye') { delete peers[m.id]; tell(); } };
-    ws.onclose = function () { clearTimeout(tmo); st.on = false; peers = {}; tell(); if (!got) { ui++; st.fails++; } setTimeout(open, got ? 2000 : st.fails % URLS.length ? 800 : wait); if (!got && st.fails % URLS.length === 0) wait = Math.min(wait * 2, 30000); }; ws.onerror = function () { }; }
-  window.__mpRoom = { state: function () { return { on: st.on, via: st.via, fails: st.fails }; }, presence: function (patch) { for (var k in patch) me[k] = patch[k]; send(); return Promise.resolve(); }, onPeers: function (fn) { cbs.push(fn); tell(); } };
-  open(); })();</script>
+    w.onclose = function () { clearTimeout(tmo); if (got) { wsUp = false; st.on = false; peers = {}; tell(); later(); } else { ui++; st.fails++; if (st.fails >= 3) hstart(); }   /* (three misses, both ways tried: the plain requests take over, and this goes on trying behind them. Not sooner: a line that only dropped for a moment comes back by itself) */
+      setTimeout(open, got ? 2000 : st.fails % URLS.length ? 800 : wait); if (!got && st.fails % URLS.length === 0) wait = Math.min(wait * 2, 30000); }; w.onerror = function () { }; }
+  window.__mpRoom = { state: function () { return { on: st.on, via: st.via, fails: st.fails }; },
+    presence: function (patch) { for (var k in patch) me[k] = patch[k]; H.moved = Date.now(); send();
+      var f = JSON.stringify([me.s, me.e, me.on, me.rt]), ch = f !== H.fast; H.fast = f;   /* (kept as text: the game hands over the same list of chat lines each time, with a line added) */
+      if (H.run && !wsUp && (H.sleep || ch)) hpoll();   /* (a chat line, a move, a room, coming into the game: at once on the slow line too) */
+      return Promise.resolve(); }, onPeers: function (fn) { cbs.push(fn); tell(); } };
+  open(); if (v0 === 'http') hstart(); else later(); })();</script>
 <script>/* 18+ NOTE (6 Dec): the website is open to anyone, so the first visit shows who the game is for and how to mute. */
 (function () { if (window.claude) return; var k = 'fl18ok'; try { if (localStorage.getItem(k)) return; } catch (e) { }
   function show() { var d = document.createElement('div'); d.id = 'fl18';
