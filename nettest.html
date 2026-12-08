@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Fractured Light: line test</title>
+<style>
+  body{margin:0;padding:18px 22px;background:#1a0b14;color:#fff7f1;font:600 19px/1.45 "Segoe UI",system-ui,sans-serif}
+  h1{font-size:24px;margin:0 0 4px;color:#ff9cc8} p{margin:2px 0 12px;font-weight:400;opacity:.8;font-size:15px}
+  .row{display:flex;gap:14px;padding:7px 10px;border-bottom:1px solid rgba(255,255,255,.12)} .row b{flex:0 0 300px;color:#ffd6e8} .row span{flex:1}
+  .ok{color:#8dffb0} .bad{color:#ff8d8d} .wait{color:#ffe08d} #info{font-size:14px;font-weight:400;opacity:.85;margin-top:12px;white-space:pre-wrap}
+</style></head><body>
+<h1>Fractured Light: line test</h1>
+<p>This page times a few of the game's downloads, to see what this browser's connection lets through. It runs by itself for up to three minutes.</p>
+<div id="rows"></div><div id="info"></div>
+<script>
+(async () => {
+  const rows = document.getElementById('rows'), t0 = performance.now(), sec = ms => (ms / 1000).toFixed(1) + ' s', mb = n => (n / 1048576).toFixed(1) + ' MB';
+  const mk = label => { const d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<b></b><span class="wait">waiting…</span>'; d.firstChild.textContent = label; rows.appendChild(d); return d.lastChild; };
+  const run = async (label, url, opts) => { const el = mk(label), a = performance.now(); let got = 0, first = 0, state = 'no answer yet';
+    const tick = setInterval(() => { el.textContent = state + ' · ' + mb(got) + ' · ' + sec(performance.now() - a); }, 500);
+    const ac = new AbortController(), kill = setTimeout(() => ac.abort(), 170000);
+    try { const r = await fetch(url, Object.assign({ signal: ac.signal }, opts || {})); const head = performance.now() - a; state = 'answered (' + r.status + ') after ' + sec(head) + ', reading';
+      const type = (r.headers.get('content-type') || '?').split(';')[0], enc = r.headers.get('content-encoding') || 'plain', rd = r.body.getReader();
+      for (;;) { const q = await rd.read(); if (q.done) break; if (!first) first = performance.now() - a; got += q.value.length; }
+      clearInterval(tick); el.className = r.ok ? 'ok' : 'bad'; el.textContent = (r.ok ? 'DONE ' : 'HTTP ' + r.status + ' ') + mb(got) + ' in ' + sec(performance.now() - a) + ' (answered after ' + sec(head) + ', first bytes after ' + sec(first) + ') · ' + type + ' · ' + enc;
+    } catch (e) { clearInterval(tick); el.className = 'bad'; el.textContent = 'FAILED after ' + sec(performance.now() - a) + ' with ' + mb(got) + ' read: ' + String(e && e.name || e) + ' (' + state + ')'; }
+    clearTimeout(kill); };
+  const info = document.getElementById('info'), say = t => { info.textContent += t + '\n'; };
+  try { const c = document.createElement('canvas'); say('3D (WebGL2): ' + (c.getContext('webgl2') ? 'yes' : 'no') + ' · processors: ' + (navigator.hardwareConcurrency || '?') + ' · memory: ' + (navigator.deviceMemory || '?') + ' GB' + (navigator.connection ? ' · line says: ' + navigator.connection.effectiveType + ', ' + navigator.connection.downlink + ' Mbit/s' : '')); } catch (_) { }
+  try { const e = await navigator.storage.estimate(); say('storage here: ' + mb(e.usage || 0) + ' used of ' + mb(e.quota || 0) + ' allowed'); } catch (_) { say('storage: unknown'); }
+  say(navigator.userAgent);
+  let cast = []; try { cast = await (await fetch('cast.json', { cache: 'no-store' })).json(); } catch (_) { }
+  const pid = k => { const e = cast.find(x => x.k === k); if (!e) return null; const p = e.parts[0]; return typeof p === 'string' ? p : p.id; }, A = pid('vrm:mom'), B = pid('vrm:dad'), C = pid('vrm:luke'), q = '?nt=' + Date.now();
+  const jobs = [run('small file (cast.json)', 'cast.json' + q, { cache: 'no-store' }), run('a place (.json, about 1 MB)', 'packs/bakery.json' + q, { cache: 'no-store' })];
+  if (A) { jobs.push(run('Mom, plain name', '/_blob/' + A + q)); jobs.push(run('Mom, .json name', '/cast/' + A + '.json' + q)); }
+  if (B) { jobs.push(run('Dad, plain name, not kept', '/_blob/' + B, { cache: 'no-store' })); jobs.push(run('Dad, .json name, not kept', '/cast/' + B + '.json', { cache: 'no-store' })); }
+  if (C) jobs.push(run('Luke, plain name, as the game asks', '/_blob/' + C));
+  const meet = (label, url) => new Promise(done => { const el = mk(label), a = performance.now(); let over = false; const end = (cls, t) => { if (over) return; over = true; el.className = cls; el.textContent = t; try { w.close(); } catch (_) { } done(); }; let w;
+    try { w = new WebSocket(url); } catch (e) { end('bad', 'FAILED at once: ' + (e && e.name)); return; }
+    const tick = setInterval(() => { if (over) { clearInterval(tick); return; } el.textContent = 'no hello yet · ' + sec(performance.now() - a); }, 500);
+    w.onopen = () => { if (!over) el.textContent = 'opened after ' + sec(performance.now() - a) + ', waiting for hello'; };
+    w.onmessage = e => { let m = null; try { m = JSON.parse(e.data); } catch (_) { } if (m && m.t === 'hi') end('ok', 'CONNECTED in ' + sec(performance.now() - a) + ' · ' + Object.keys(m.peers || {}).length + ' players there now'); };
+    w.onclose = e => end('bad', 'CLOSED without hello after ' + sec(performance.now() - a) + ' (code ' + e.code + ')'); setTimeout(() => end('bad', 'NO ANSWER in 20 s'), 20000); });
+  jobs.push(meet('online meeting place, straight', 'wss://satan.morningstaraura.org/aura-play/ws')); jobs.push(meet('online meeting place, through this site', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'));
+  await Promise.all(jobs); say('ALL DONE after ' + sec(performance.now() - t0));
+})();
+</script></body></html>

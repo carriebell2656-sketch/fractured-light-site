@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
+<head><script>window.__castJson = 1;</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fractured Light (shareable copy)</title>
@@ -1053,30 +1053,40 @@ async function castPlan(only) {   // which of her characters this browser still 
     { const r = await kept(e.k); if (r && !r.own && ((r.v || 0) < (e.v || 0) || (!e.pub && r.blob && e.size && r.blob.size !== e.size))) todo.push(e); } }   /* (e.pub: the outfit-safe copy for visitors: a browser that already keeps her own original keeps it) */   /* (a character that was given a newer look in the game, or whose kept copy is not the file the game has now, is fetched again; one she added by hand is hers and stays) */
   return todo;
 }
-/* one file off the shelf: counted as its bytes come (the loading bar moves on a slow line too), and dropped after two minutes of silence, so that it can be asked for again
-   (a stalled download never ends by itself: a cloud browser that was put to sleep, a line that dropped) */
-async function castGet(url, onPart) {
-  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 120000); };
+/* one file off the shelf: counted as its bytes come (the loading bar moves on a slow line too), and dropped after ten minutes of silence, so that it can be asked for again
+   (a stalled download never ends by itself: a cloud browser that was put to sleep, a line that dropped; ten minutes, because some lines hand a file over whole, minutes after it was asked for) */
+async function castGet(url, onPart, expect, ctl) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; if (ctl) ctl.stop = () => { try { if (ac) ac.abort(); } catch (_) { } }; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 600000); };
   arm();
   try { const r = await fetch(url, ac ? { signal: ac.signal } : undefined); if (!r.ok) throw new Error('http ' + r.status);
-    const len = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
+    const len = expect || +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
     if (!rd) { const u = new Uint8Array(await r.arrayBuffer()); CASTNET.at = performance.now(); CASTNET.bytes += u.length; return u; }
     const chunks = []; let got = 0;
-    for (;;) { arm(); const q = await rd.read(); if (q.done) break; chunks.push(q.value); got += q.value.length; CASTNET.at = performance.now(); CASTNET.bytes += q.value.length; if (onPart) onPart(len ? Math.min(0.97, got / len) : 0); }
+    for (;;) { arm(); const q = await rd.read(); if (q.done) break; chunks.push(q.value); got += q.value.length; if (ctl) ctl.got = true; CASTNET.at = performance.now(); CASTNET.bytes += q.value.length; if (onPart) onPart(len ? Math.min(0.97, got / len) : 0); }
     const u = new Uint8Array(got); let o = 0; for (const c of chunks) { u.set(c, o); o += c.length; } return u;
   } finally { clearTimeout(timer); }
 }
-/* her characters, fetched from the shelf: two at a time, each told to each(key) the moment it is kept (so they can be woken then, not after the last).
+/* the same file under two names (on her website each character's file is also there as /cast/<id>.json: the same bytes, named as the text they are, because a cloud
+   browser's line can hold back a file with no name for minutes and let .json straight through): the first is asked for; if nothing of it has come after 20 seconds the
+   second is asked for as well, and whichever is whole first is used */
+function castRace(urls, onPart, expect) {
+  if (urls.length < 2) return castGet(urls[0], onPart, expect);
+  return new Promise((res, rej) => { const ctl = [{}, {}], on = [false, false]; let over = false, fails = 0, t2 = 0;
+    const start = i => { on[i] = true; castGet(urls[i], f => { if (!over && onPart) onPart(f); }, expect, ctl[i]).then(u => { if (over) return; over = true; clearTimeout(t2); if (ctl[1 - i].stop) ctl[1 - i].stop(); CASTNET.plain = urls[i].slice(0, 7) === '/_blob/'; res(u); },
+      e => { if (over) return; fails++; if (!on[1 - i]) { clearTimeout(t2); start(1 - i); } else if (fails >= 2) { over = true; rej(e); } }); };
+    start(0); t2 = setTimeout(() => { if (!over && !on[1] && !ctl[0].got) start(1); }, 20000); });
+}
+/* her characters, fetched from the shelf: three at a time, each told to each(key) the moment it is kept (so they can be woken then, not after the last).
    Ends when everyone is in, or when the line has given nothing at all for 45 seconds: then the game does not wait any longer, and whoever is still on the way arrives behind it. */
 async function castIn(only, each) {
   const todo = (await castPlan(only)).filter(e => !CASTNET.asked.has(e.k)); let n = 0;
   if (!todo.length) return 0; holdOn(); const t = $('#tnote'), was = t.textContent;
   const nm = e => (CAST[e.k.slice(4)] || 'everyone').replace(/\s*\(.*$/, '').replace(/:.*$/, '');
   const queue = todo.map(e => { CASTNET.asked.add(e.k); return { e, tries: 0 }; }); let busy = 0, pending = queue.length, ended = false, quiet = false, fire = null, line = Promise.resolve(); const done = new Promise(r => { fire = r; });
-  const one = async e => { const size = e.size || 3e6, np = e.parts.length || 1; let credit = 0;
+  const one = async (e, tries) => { const size = e.size || 3e6, np = e.parts.length || 1; let credit = 0;
     try { const bufs = []; let k = 0;
-      for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, k0 = k;
-        const u = await castGet('/_blob/' + id, f => { const want = size * (k0 + f) / np; if (want > credit) { if (!quiet) ldStep('fetch', '', want - credit); credit = want; } });
+      for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, k0 = k, urls = window.__castJson && pt && pt.j ? ['/cast/' + id + '.json', '/_blob/' + id] : ['/_blob/' + id]; if (!!CASTNET.plain !== !!(tries % 2)) urls.reverse();   // (the name that came through last time is asked for first; turn about when one is asked for again)
+        const u = await castRace(urls, f => { const want = size * (k0 + f) / np; if (want > credit) { if (!quiet) ldStep('fetch', '', want - credit); credit = want; } }, pt && pt.j ? Math.round(size / np * 1.3334) + 24 : 0);
         let ab; if (pt && pt.j) { const j = JSON.parse(new TextDecoder().decode(u)), b = atob(j.b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); ab = v.buffer; } else ab = u.buffer;
         if (cut) ab = ab.slice(cut); if (pt && pt.x) ab = castOpen(ab, pt.x, pt.n); bufs.push(ab); k++; }   /* (pt.x: a locked file, opened here) */   /* (a second half wears a little glTF header to be stored: it comes off here) */
       const blob = new Blob(bufs); if (blob.size !== e.size) throw new Error('size');
@@ -1086,9 +1096,9 @@ async function castIn(only, each) {
     if (pending) { pill.textContent = pending + (pending === 1 ? ' character is' : ' characters are') + ' still on the way (slow connection)…'; pill.classList.remove('off'); } else { pill.textContent = 'Everyone is here ♥'; setTimeout(() => pill.classList.add('off'), 2600); } };
   const fin = () => { pending--; said(); if (!pending) line.then(() => { ended = true; fire(); }); };
   const pump = () => {
-    while (busy < 2 && queue.length) { const q = queue.shift(); busy++; CASTNET.live[q.e.k] = performance.now();
+    while (busy < 3 && queue.length) { const q = queue.shift(); busy++; CASTNET.live[q.e.k] = performance.now();
       if (!quiet) { t.textContent = 'Bringing your characters into this browser… ' + Math.min(todo.length, n + 1) + ' of ' + todo.length + ' (only the first time)'; ldLine('Bringing ' + nm(q.e) + ' into this browser…'); }
-      one(q.e).then(ok => { delete CASTNET.live[q.e.k]; busy--;
+      one(q.e, q.tries).then(ok => { delete CASTNET.live[q.e.k]; busy--;
         if (ok) { n++; if (each) line = line.then(() => each(q.e.k)).catch(() => { }); if (quiet) line = line.then(() => castLine()).catch(() => { }); fin(); }
         else if (++q.tries < 4) setTimeout(() => { queue.push(q); pump(); }, 3000 * q.tries);   // (asked for again a little later)
         else { CASTNET.asked.delete(q.e.k); if (!quiet) ldStep('fetch', '', q.e.size || 3e6); fin(); }   // (one that will not come this time: the game goes on without them, and asks again on the next visit)
@@ -1138,21 +1148,23 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
 <script src="pix.js"></script>
 <script>/* MULTIPLAYER ON HER OWN WEBSITE (28 Nov 2026): outside Claude there is no 'room', so the players meet through the Aura Play relay
    (satan.morningstaraura.org/aura-play, which keeps nothing). The same shape as Claude's room: presence(patch) and onPeers(fn). */
-(function () { if (window.claude || window.__mpRoom) return; var URL = 'wss://satan.morningstaraura.org/aura-play/ws', ws = null, me = {}, cbs = [], peers = {}, mine = null, wait = 2000;
+(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://satan.morningstaraura.org/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, me = {}, cbs = [], peers = {}, mine = null, wait = 2000;
+  /* (8 Dec: two ways to the meeting place, tried turn about: straight to it, and through this website's own address, for a browser that may only talk to the site it is on) */
   /* STRANGER SAFETY (6 Dec): words other players type pass a filter here before the game sees them (names too); mute is in 🌐. */
   var BAD = /\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+s?|c+o+c+k+s?|p+u+s+s+y+|p+o+r+n+\w*|s+e+x+y?|n+u+d+e+s?|n+a+k+e+d+|r+a+p+e+\w*|n+i+g+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|t+r+a+n+n+y+|w+h+o+r+e+|s+l+u+t+s?|k+y+s+|k+i+l+l+ +y+o+u+r+s+e+l+f+)\b/gi;
   function soft(t) { return typeof t === 'string' ? t.replace(BAD, function (w) { return new Array(Math.min(w.length, 8) + 1).join('♡'); }) : t; }
   function clean(p) { try { var q = JSON.parse(JSON.stringify(p)); if (typeof q.n === 'string') q.n = soft(q.n); if (Array.isArray(q.s)) q.s = q.s.map(function (m) { return Array.isArray(m) ? [m[0], soft(m[1])] : m; }); return q; } catch (e) { return {}; } }
   function tell() { var list = Object.keys(peers).map(function (k) { return { peer: k, presence: peers[k], guest: true }; }); cbs.forEach(function (f) { try { f({ peers: list }); } catch (e) { } }); }
   function send() { if (ws && ws.readyState === 1 && Object.keys(me).length) try { ws.send(JSON.stringify({ t: 'p', p: me })); } catch (e) { } }
-  function open() { try { ws = new WebSocket(URL); } catch (e) { setTimeout(open, wait); return; }
-    ws.onopen = function () { wait = 2000; send(); };
+  function open() { var got = false, w, tmo; try { w = ws = new WebSocket(URLS[ui % URLS.length]); } catch (e) { ui++; st.fails++; setTimeout(open, wait); return; }
+    tmo = setTimeout(function () { if (!got) { try { w.close(); } catch (e) { } } }, 9000);   // (no hello within nine seconds: the other way is tried)
+    ws.onopen = function () { send(); };
     ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m !== 'object') return;
-      if (m.t === 'hi') { mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); }
+      if (m.t === 'hi') { got = true; clearTimeout(tmo); wait = 2000; st.on = true; st.via = ui % URLS.length ? 'site' : 'direct'; st.fails = 0; mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); }
       else if (m.t === 'p' && m.id !== mine && m.p && typeof m.p === 'object') { peers[m.id] = clean(m.p); tell(); }
       else if (m.t === 'bye') { delete peers[m.id]; tell(); } };
-    ws.onclose = function () { peers = {}; tell(); setTimeout(open, wait); wait = Math.min(wait * 2, 30000); }; ws.onerror = function () { }; }
-  window.__mpRoom = { presence: function (patch) { for (var k in patch) me[k] = patch[k]; send(); return Promise.resolve(); }, onPeers: function (fn) { cbs.push(fn); tell(); } };
+    ws.onclose = function () { clearTimeout(tmo); st.on = false; peers = {}; tell(); if (!got) { ui++; st.fails++; } setTimeout(open, got ? 2000 : st.fails % URLS.length ? 800 : wait); if (!got && st.fails % URLS.length === 0) wait = Math.min(wait * 2, 30000); }; ws.onerror = function () { }; }
+  window.__mpRoom = { state: function () { return { on: st.on, via: st.via, fails: st.fails }; }, presence: function (patch) { for (var k in patch) me[k] = patch[k]; send(); return Promise.resolve(); }, onPeers: function (fn) { cbs.push(fn); tell(); } };
   open(); })();</script>
 <script>/* 18+ NOTE (6 Dec): the website is open to anyone, so the first visit shows who the game is for and how to mute. */
 (function () { if (window.claude) return; var k = 'fl18ok'; try { if (localStorage.getItem(k)) return; } catch (e) { }
