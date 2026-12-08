@@ -3,7 +3,7 @@
 <head><script>window.__castJson = 1;</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fractured Light (shareable copy)</title>
+<title>Fractured Light · website</title>
 <style>
 :root{--pink:#ff2e88;--cyan:#33d6ff;--yel:#ffd23f;--vio:#8a5cff;--ink:#07040d;--paper:#fff8ee;--head:Impact,"Arial Black","Segoe UI Black",Haettenschweiler,sans-serif;--body:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
 *{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--ink);color:var(--paper);font-family:var(--body);overflow:hidden;user-select:none}
@@ -1148,7 +1148,7 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
 <script src="pix.js"></script>
 <script>/* MULTIPLAYER ON HER OWN WEBSITE (28 Nov 2026): outside Claude there is no 'room', so the players meet through the Aura Play relay
    (satan.morningstaraura.org/aura-play, which keeps nothing). The same shape as Claude's room: presence(patch) and onPeers(fn). */
-(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://satan.morningstaraura.org/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, me = {}, cbs = [], peers = {}, mine = null, wait = 2000;
+(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://satan.morningstaraura.org/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, me = {}, cbs = [], peers = {}, mine = null, wait = 2000; try { if (localStorage.getItem('flMpVia') === 'site') ui = 1; } catch (e) { }   /* (8 Dec: the way that worked last time is tried first) */
   /* (8 Dec: two ways to the meeting place, tried turn about: straight to it, and through this website's own address, for a browser that may only talk to the site it is on) */
   /* STRANGER SAFETY (6 Dec): words other players type pass a filter here before the game sees them (names too); mute is in 🌐. */
   var BAD = /\b(f+u+c+k+\w*|sh+i+t+\w*|b+i+t+c+h+\w*|c+u+n+t+\w*|d+i+c+k+s?|c+o+c+k+s?|p+u+s+s+y+|p+o+r+n+\w*|s+e+x+y?|n+u+d+e+s?|n+a+k+e+d+|r+a+p+e+\w*|n+i+g+g+\w*|f+a+g+\w*|r+e+t+a+r+d+\w*|t+r+a+n+n+y+|w+h+o+r+e+|s+l+u+t+s?|k+y+s+|k+i+l+l+ +y+o+u+r+s+e+l+f+)\b/gi;
@@ -1160,7 +1160,7 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
     tmo = setTimeout(function () { if (!got) { try { w.close(); } catch (e) { } } }, 9000);   // (no hello within nine seconds: the other way is tried)
     ws.onopen = function () { send(); };
     ws.onmessage = function (e) { var m; try { m = JSON.parse(e.data); } catch (x) { return; } if (!m || typeof m !== 'object') return;
-      if (m.t === 'hi') { got = true; clearTimeout(tmo); wait = 2000; st.on = true; st.via = ui % URLS.length ? 'site' : 'direct'; st.fails = 0; mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); }
+      if (m.t === 'hi') { got = true; clearTimeout(tmo); wait = 2000; st.on = true; st.via = ui % URLS.length ? 'site' : 'direct'; st.fails = 0; try { localStorage.setItem('flMpVia', st.via); } catch (e) { } mine = m.id; peers = {}; var p = m.peers || {}; for (var k in p) if (k !== mine && p[k] && typeof p[k] === 'object') peers[k] = clean(p[k]); tell(); }
       else if (m.t === 'p' && m.id !== mine && m.p && typeof m.p === 'object') { peers[m.id] = clean(m.p); tell(); }
       else if (m.t === 'bye') { delete peers[m.id]; tell(); } };
     ws.onclose = function () { clearTimeout(tmo); st.on = false; peers = {}; tell(); if (!got) { ui++; st.fails++; } setTimeout(open, got ? 2000 : st.fails % URLS.length ? 800 : wait); if (!got && st.fails % URLS.length === 0) wait = Math.min(wait * 2, 30000); }; ws.onerror = function () { }; }
