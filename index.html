@@ -1052,14 +1052,40 @@ async function castPlan(only) {   // which of her characters this browser still 
     { const r = await kept(e.k); if (r && !r.own && ((r.v || 0) < (e.v || 0) || (!e.pub && r.blob && e.size && r.blob.size !== e.size))) todo.push(e); } }   /* (e.pub: the outfit-safe copy for visitors: a browser that already keeps her own original keeps it) */   /* (a character that was given a newer look in the game, or whose kept copy is not the file the game has now, is fetched again; one she added by hand is hers and stays) */
   return todo;
 }
-async function castIn(only) {
+/* one file off the shelf: counted as its bytes come (the loading bar moves on a slow line too), and dropped after 25 seconds of silence, so that it can be asked for again
+   (a stalled download never ends by itself: a cloud browser that was put to sleep, a line that dropped) */
+async function castGet(url, onPart) {
+  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 25000); };
+  arm();
+  try { const r = await fetch(url, ac ? { signal: ac.signal } : undefined); if (!r.ok) throw new Error('http ' + r.status);
+    const len = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
+    if (!rd) return new Uint8Array(await r.arrayBuffer());
+    const chunks = []; let got = 0;
+    for (;;) { arm(); const q = await rd.read(); if (q.done) break; chunks.push(q.value); got += q.value.length; if (onPart) onPart(len ? Math.min(0.97, got / len) : 0); }
+    const u = new Uint8Array(got); let o = 0; for (const c of chunks) { u.set(c, o); o += c.length; } return u;
+  } finally { clearTimeout(timer); }
+}
+async function castIn(only, each) {   // each(key): told as soon as one is in (so they can be woken then, not after the last)
   const todo = await castPlan(only); let n = 0;
-  if (!todo.length) return 0; holdOn(); const t = $('#tnote'), was = t.textContent;
-  for (const e of todo) { t.textContent = 'Bringing your characters into this browser… ' + (n + 1) + ' of ' + todo.length + ' (only the first time)'; ldLine('Bringing ' + ((CAST[e.k.slice(4)] || 'everyone').replace(/\s*\(.*$/, '').replace(/:.*$/, '')) + ' into this browser…');
-    try { const bufs = []; for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, r = await fetch('/_blob/' + id); if (!r.ok) throw 0; let ab; if (pt && pt.j) { const j = await r.json(), s = atob(j.b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); ab = u.buffer; } else ab = await r.arrayBuffer(); if (cut) ab = ab.slice(cut); if (pt && pt.x) ab = castOpen(ab, pt.x, pt.n); bufs.push(ab); }   /* (pt.x: a locked file, opened here) */   /* (a second half wears a little glTF header to be stored: it comes off here) */
-      const blob = new Blob(bufs); if (blob.size !== e.size) throw 0; await keep(e.k, { blob, name: e.name, v: e.v || 0 }); castNote(e.k, e.name); n++; } catch (_) { } ldStep('fetch', '', e.size || 3e6); }
+  if (!todo.length) return 0; holdOn(); const t = $('#tnote'), was = t.textContent, later = [];
+  const say = e => { t.textContent = 'Bringing your characters into this browser… ' + (n + 1) + ' of ' + todo.length + ' (only the first time)'; ldLine('Bringing ' + ((CAST[e.k.slice(4)] || 'everyone').replace(/\s*\(.*$/, '').replace(/:.*$/, '')) + ' into this browser…'); };
+  const one = async (e, tries) => { const size = e.size || 3e6, np = e.parts.length || 1; let credit = 0;
+    for (let a = 0; a < tries; a++) {
+      try { const bufs = []; let k = 0;
+        for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, k0 = k;
+          const u = await castGet('/_blob/' + id, f => { const want = size * (k0 + f) / np; if (want > credit) { ldStep('fetch', '', want - credit); credit = want; } });
+          let ab; if (pt && pt.j) { const j = JSON.parse(new TextDecoder().decode(u)), b = atob(j.b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); ab = v.buffer; } else ab = u.buffer;
+          if (cut) ab = ab.slice(cut); if (pt && pt.x) ab = castOpen(ab, pt.x, pt.n); bufs.push(ab); k++; }   /* (pt.x: a locked file, opened here) */   /* (a second half wears a little glTF header to be stored: it comes off here) */
+        const blob = new Blob(bufs); if (blob.size !== e.size) throw new Error('size');
+        await keep(e.k, { blob, name: e.name, v: e.v || 0 }); castNote(e.k, e.name); ldStep('fetch', '', Math.max(0, size - credit)); return true;
+      } catch (_) { const h = LD.s.fetch; if (h) h.d = Math.max(0, h.d - credit); credit = 0; if (a + 1 < tries) await new Promise(r => setTimeout(r, 1200 * (a + 1))); }
+    }
+    return false; };
+  for (const e of todo) { say(e); if (await one(e, 2)) { n++; if (each) { try { await each(e.k); } catch (_) { } } } else later.push(e); }
+  for (const e of later) { say(e); if (await one(e, 2)) { n++; if (each) { try { await each(e.k); } catch (_) { } } } else ldStep('fetch', '', e.size || 3e6); }   // (one that will not come this time: the game goes on without them, and asks again on the next visit)
   t.textContent = was; return n;
 }
+
 /* start: bring back what this browser kept */
 async function sprStart() {   // which emotes have a file of her own here; then the two he opens with are made ready
   const keys = await tx('readonly', st => st.getAllKeys()).catch(() => []); for (const k of keys || []) if (typeof k === 'string' && k.slice(0, 4) === 'spr:') HAS.add(k.slice(4));
@@ -1081,8 +1107,11 @@ async function sprStart() {   // which emotes have a file of her own here; then 
     ready(); castLine(); if ((await keptKeys()).length) holdOn();
     const world = (async () => { for (let i = 0; i < 400 && !(window.Life && Life.preload); i++) await new Promise(r => setTimeout(r, 50)); if (window.Life && Life.preload) await Life.preload(); })();   // (the town is unpacked alongside everyone else)
     await sprStart();
-    if (await castIn()) castLine();   // (and everyone else, while she is on the title or already playing)
-    for (const role of ROLES) await back(role);   // the family, a moment later; then the brothers and the toymakers, if she has made them
+    { const woke = new Set(), wait = new Set((await castPlan()).map(e => e.k)), okNow = role => !wait.has('vrm:' + role) && !(worn(role) && wait.has(worn(role)));
+      const wake = async role => { if (woke.has(role) || !ROLES.includes(role)) return; woke.add(role); await back(role); };
+      for (const role of ROLES) if (okNow(role)) await wake(role);   // (those this browser keeps already are woken at once: the family first, then the brothers and the toymakers)
+      if (await castIn(null, async k => { wait.delete(k); const role = String(k).split(':')[1]; if (role && okNow(role)) await wake(role); })) castLine();   // (and everyone else as each one arrives, while she is on the title or already playing)
+      for (const role of ROLES) await wake(role); }
     LD.chars = true;   // (every character in: from here she may skip the rest)
     await world; if (LD.s.world) LD.s.world.d = LD.s.world.n; ldLine('Lighting the candles…');
     await Chapel.warm((i, n) => { const w = LD.s.warm; w.n = n; w.d = i; if (i % 12 === 0 || i === n) ldDraw(); });   // every shader made now, not with a stutter later
