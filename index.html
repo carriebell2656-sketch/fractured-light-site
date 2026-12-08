@@ -153,6 +153,7 @@ body.asleep #hud,body.asleep #lhud,body.asleep #keys,body.asleep #hint{opacity:0
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 /* the loading screen: everyone, the town and its lights are unpacked behind it, so nothing heavy is left to do once she plays (once every character is in she may skip the rest: the town goes on loading while she plays) */
 const LD = { s: {}, shown: 0, line: 'Opening the gates…', done: false, skip: false, chars: false, gone: false, t0: performance.now(), q: 0, tip: -1 };
+const CASTNET = { at: 0, bytes: 0, live: {}, asked: new Set(), left: 0 };   // the characters' files on their way: when bytes last came, how many, who is being fetched now, who was asked for already, how many are still to come
 const LDTIPS = ['Press E to talk to people and use things. B opens your bag.', 'Laggy? Open the menu ☰, then SETTINGS, and set Graphics to Smooth.', 'Heart events come as you grow closer to someone, one a day.', 'The river past the back woods has fish the lake does not.', 'Sleeping in your bed saves the game.', 'He has been expecting you, little lamb.'];
 function ldStage(k, w, n) { const s = LD.s[k] = LD.s[k] || { w: 0, n: 1, d: 0 }; if (w != null) s.w = w; if (n != null) s.n = Math.max(1, n); ldDraw(); }   // a part of the loading: how much it counts for, and how many steps it has
 function ldStep(k, line, by) { const s = LD.s[k]; if (s) s.d = Math.min(s.n, s.d + (by == null ? 1 : by)); if (line) LD.line = line; ldDraw(); }
@@ -161,7 +162,7 @@ function ldFrac() { let a = 0, b = 0; for (const k in LD.s) { const s = LD.s[k];
 function ldDraw() {
   if (LD.q) return; LD.q = requestAnimationFrame(() => { LD.q = 0; const f = LD.done ? 1 : Math.min(0.99, Math.max(LD.shown, ldFrac())), p = Math.floor(f * 100), el = $('#loader'); LD.shown = f; if (!el) return;   // (the bar never goes back)
     el.querySelector('.bar i').style.width = (f * 100).toFixed(1) + '%'; el.querySelector('.bar').setAttribute('aria-valuenow', p); el.querySelector('.pct').textContent = p + '%'; el.querySelector('.what').textContent = LD.line;
-    const c = LD.s.cast, w = LD.s.world, h = LD.s.fetch, sub = []; if (h && h.d < h.n) sub.push('first visit only: ' + Math.round(h.d / 1048576) + ' of ' + Math.round(h.n / 1048576) + ' MB'); if (c) sub.push('characters ' + c.d + ' / ' + c.n); if (w) sub.push('places ' + w.d + ' / ' + (w.n > 1 ? w.n : '…')); el.querySelector('.sub').textContent = sub.join('   ·   ');
+    const c = LD.s.cast, w = LD.s.world, h = LD.s.fetch, sub = []; if (h && h.d < h.n) sub.push('first visit only: ' + Math.round(h.d / 1048576) + ' of ' + Math.round(h.n / 1048576) + ' MB'); if (h && h.d < h.n && Object.keys(CASTNET.live).length && performance.now() - CASTNET.at > 8000) sub.push('slow line: waiting ' + Math.round((performance.now() - CASTNET.at) / 1000) + ' s'); if (c) sub.push('characters ' + c.d + ' / ' + c.n); if (w) sub.push('places ' + w.d + ' / ' + (w.n > 1 ? w.n : '…')); el.querySelector('.sub').textContent = sub.join('   ·   ');
     const pill = $('#ldPill'); if (LD.skip) { pill.textContent = LD.done ? 'All loaded ♥' : 'Still loading… ' + p + '%'; pill.classList.toggle('off', LD.done && performance.now() - LD.doneAt > 2600); } });
 }
 function ldHide() { if (LD.gone) return; LD.gone = true; if (window.Chapel && Chapel.sleep) Chapel.sleep(false); const el = $('#loader'); el.classList.add('off'); setTimeout(() => { el.style.display = 'none'; }, 950); }
@@ -1052,38 +1053,51 @@ async function castPlan(only) {   // which of her characters this browser still 
     { const r = await kept(e.k); if (r && !r.own && ((r.v || 0) < (e.v || 0) || (!e.pub && r.blob && e.size && r.blob.size !== e.size))) todo.push(e); } }   /* (e.pub: the outfit-safe copy for visitors: a browser that already keeps her own original keeps it) */   /* (a character that was given a newer look in the game, or whose kept copy is not the file the game has now, is fetched again; one she added by hand is hers and stays) */
   return todo;
 }
-/* one file off the shelf: counted as its bytes come (the loading bar moves on a slow line too), and dropped after 25 seconds of silence, so that it can be asked for again
+/* one file off the shelf: counted as its bytes come (the loading bar moves on a slow line too), and dropped after two minutes of silence, so that it can be asked for again
    (a stalled download never ends by itself: a cloud browser that was put to sleep, a line that dropped) */
 async function castGet(url, onPart) {
-  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 25000); };
+  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 120000); };
   arm();
   try { const r = await fetch(url, ac ? { signal: ac.signal } : undefined); if (!r.ok) throw new Error('http ' + r.status);
     const len = +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
-    if (!rd) return new Uint8Array(await r.arrayBuffer());
+    if (!rd) { const u = new Uint8Array(await r.arrayBuffer()); CASTNET.at = performance.now(); CASTNET.bytes += u.length; return u; }
     const chunks = []; let got = 0;
-    for (;;) { arm(); const q = await rd.read(); if (q.done) break; chunks.push(q.value); got += q.value.length; if (onPart) onPart(len ? Math.min(0.97, got / len) : 0); }
+    for (;;) { arm(); const q = await rd.read(); if (q.done) break; chunks.push(q.value); got += q.value.length; CASTNET.at = performance.now(); CASTNET.bytes += q.value.length; if (onPart) onPart(len ? Math.min(0.97, got / len) : 0); }
     const u = new Uint8Array(got); let o = 0; for (const c of chunks) { u.set(c, o); o += c.length; } return u;
   } finally { clearTimeout(timer); }
 }
-async function castIn(only, each) {   // each(key): told as soon as one is in (so they can be woken then, not after the last)
-  const todo = await castPlan(only); let n = 0;
-  if (!todo.length) return 0; holdOn(); const t = $('#tnote'), was = t.textContent, later = [];
-  const say = e => { t.textContent = 'Bringing your characters into this browser… ' + (n + 1) + ' of ' + todo.length + ' (only the first time)'; ldLine('Bringing ' + ((CAST[e.k.slice(4)] || 'everyone').replace(/\s*\(.*$/, '').replace(/:.*$/, '')) + ' into this browser…'); };
-  const one = async (e, tries) => { const size = e.size || 3e6, np = e.parts.length || 1; let credit = 0;
-    for (let a = 0; a < tries; a++) {
-      try { const bufs = []; let k = 0;
-        for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, k0 = k;
-          const u = await castGet('/_blob/' + id, f => { const want = size * (k0 + f) / np; if (want > credit) { ldStep('fetch', '', want - credit); credit = want; } });
-          let ab; if (pt && pt.j) { const j = JSON.parse(new TextDecoder().decode(u)), b = atob(j.b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); ab = v.buffer; } else ab = u.buffer;
-          if (cut) ab = ab.slice(cut); if (pt && pt.x) ab = castOpen(ab, pt.x, pt.n); bufs.push(ab); k++; }   /* (pt.x: a locked file, opened here) */   /* (a second half wears a little glTF header to be stored: it comes off here) */
-        const blob = new Blob(bufs); if (blob.size !== e.size) throw new Error('size');
-        await keep(e.k, { blob, name: e.name, v: e.v || 0 }); castNote(e.k, e.name); ldStep('fetch', '', Math.max(0, size - credit)); return true;
-      } catch (_) { const h = LD.s.fetch; if (h) h.d = Math.max(0, h.d - credit); credit = 0; if (a + 1 < tries) await new Promise(r => setTimeout(r, 1200 * (a + 1))); }
-    }
-    return false; };
-  for (const e of todo) { say(e); if (await one(e, 2)) { n++; if (each) { try { await each(e.k); } catch (_) { } } } else later.push(e); }
-  for (const e of later) { say(e); if (await one(e, 2)) { n++; if (each) { try { await each(e.k); } catch (_) { } } } else ldStep('fetch', '', e.size || 3e6); }   // (one that will not come this time: the game goes on without them, and asks again on the next visit)
-  t.textContent = was; return n;
+/* her characters, fetched from the shelf: two at a time, each told to each(key) the moment it is kept (so they can be woken then, not after the last).
+   Ends when everyone is in, or when the line has given nothing at all for 45 seconds: then the game does not wait any longer, and whoever is still on the way arrives behind it. */
+async function castIn(only, each) {
+  const todo = (await castPlan(only)).filter(e => !CASTNET.asked.has(e.k)); let n = 0;
+  if (!todo.length) return 0; holdOn(); const t = $('#tnote'), was = t.textContent;
+  const nm = e => (CAST[e.k.slice(4)] || 'everyone').replace(/\s*\(.*$/, '').replace(/:.*$/, '');
+  const queue = todo.map(e => { CASTNET.asked.add(e.k); return { e, tries: 0 }; }); let busy = 0, pending = queue.length, ended = false, quiet = false, fire = null, line = Promise.resolve(); const done = new Promise(r => { fire = r; });
+  const one = async e => { const size = e.size || 3e6, np = e.parts.length || 1; let credit = 0;
+    try { const bufs = []; let k = 0;
+      for (const pt of e.parts) { const id = typeof pt === 'string' ? pt : pt.id, cut = (pt && pt.skip) || 0, k0 = k;
+        const u = await castGet('/_blob/' + id, f => { const want = size * (k0 + f) / np; if (want > credit) { if (!quiet) ldStep('fetch', '', want - credit); credit = want; } });
+        let ab; if (pt && pt.j) { const j = JSON.parse(new TextDecoder().decode(u)), b = atob(j.b64), v = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) v[i] = b.charCodeAt(i); ab = v.buffer; } else ab = u.buffer;
+        if (cut) ab = ab.slice(cut); if (pt && pt.x) ab = castOpen(ab, pt.x, pt.n); bufs.push(ab); k++; }   /* (pt.x: a locked file, opened here) */   /* (a second half wears a little glTF header to be stored: it comes off here) */
+      const blob = new Blob(bufs); if (blob.size !== e.size) throw new Error('size');
+      await keep(e.k, { blob, name: e.name, v: e.v || 0 }); castNote(e.k, e.name); if (!quiet) ldStep('fetch', '', Math.max(0, size - credit)); return true;
+    } catch (_) { const h = LD.s.fetch; if (h && !quiet) h.d = Math.max(0, h.d - credit); return false; } };
+  const said = () => { CASTNET.left = pending; if (!quiet) return; const pill = $('#ldPill'); if (!pill) return;   // (the little label in the corner says who is still to come, on the title and in the game)
+    if (pending) { pill.textContent = pending + (pending === 1 ? ' character is' : ' characters are') + ' still on the way (slow connection)…'; pill.classList.remove('off'); } else { pill.textContent = 'Everyone is here ♥'; setTimeout(() => pill.classList.add('off'), 2600); } };
+  const fin = () => { pending--; said(); if (!pending) line.then(() => { ended = true; fire(); }); };
+  const pump = () => {
+    while (busy < 2 && queue.length) { const q = queue.shift(); busy++; CASTNET.live[q.e.k] = performance.now();
+      if (!quiet) { t.textContent = 'Bringing your characters into this browser… ' + Math.min(todo.length, n + 1) + ' of ' + todo.length + ' (only the first time)'; ldLine('Bringing ' + nm(q.e) + ' into this browser…'); }
+      one(q.e).then(ok => { delete CASTNET.live[q.e.k]; busy--;
+        if (ok) { n++; if (each) line = line.then(() => each(q.e.k)).catch(() => { }); if (quiet) line = line.then(() => castLine()).catch(() => { }); fin(); }
+        else if (++q.tries < 4) setTimeout(() => { queue.push(q); pump(); }, 3000 * q.tries);   // (asked for again a little later)
+        else { CASTNET.asked.delete(q.e.k); if (!quiet) ldStep('fetch', '', q.e.size || 3e6); fin(); }   // (one that will not come this time: the game goes on without them, and asks again on the next visit)
+        pump(); }); } };
+  CASTNET.at = performance.now(); pump();
+  const watch = setInterval(() => { if (ended) return; ldDraw(); if (performance.now() - CASTNET.at > 45000) { quiet = true; fire(); } }, 1000);
+  await done; clearInterval(watch); t.textContent = was;
+  if (!ended) { const h = LD.s.fetch; if (h) { h.d = h.n; ldDraw(); } said(); }   // (the line has gone quiet: whoever is still on the way arrives, and is woken, while she is on the title or playing)
+  return n;
 }
 
 /* start: bring back what this browser kept */
@@ -1102,16 +1116,17 @@ async function sprStart() {   // which emotes have a file of her own here; then 
   const back = async role => { try { const f = (worn(role) && await kept(worn(role))) || await kept('vrm:' + role); if (f && f.blob) await addVrm(role, new File([f.blob], f.name || role + '.vrm'), true); } catch (_) { } ldStep('cast', role === 'grace' ? 'Waking the pastor…' : role === 'player' ? 'Finding Kitty…' : 'Waking ' + short(role) + '…'); };
   try {
     { const need = await castPlan(); if (need.length) ldStage('fetch', 40, need.reduce((a, e) => a + (e.size || 3e6), 0)); }   // (a first visit fetches everyone from the shelf: that counts most)
-    await castIn(['vrm:grace', 'vrm:player']);   // (Kitty and the pastor first: the game needs him to begin)
-    for (const role of ['grace', 'player']) await back(role);
+    const first = ['grace', 'player'], woke = new Set(), wait = new Set((await castPlan()).map(e => e.k)), okNow = role => !wait.has('vrm:' + role) && (first.includes(role) || !(worn(role) && wait.has(worn(role))));
+    const wake = async role => { if (woke.has(role)) return; woke.add(role); await back(role); if (first.includes(role)) { ready(); castLine(); } };
+    const got = async k => { wait.delete(k); const role = String(k).split(':')[1]; if (role && (first.includes(role) || ROLES.includes(role)) && okNow(role)) await wake(role); };   // (one more is in: woken there and then)
+    await castIn(['vrm:grace', 'vrm:player'], got);   // (Kitty and the pastor first: the game needs him to begin)
+    for (const role of first) if (okNow(role)) await wake(role);
     ready(); castLine(); if ((await keptKeys()).length) holdOn();
     const world = (async () => { for (let i = 0; i < 400 && !(window.Life && Life.preload); i++) await new Promise(r => setTimeout(r, 50)); if (window.Life && Life.preload) await Life.preload(); })();   // (the town is unpacked alongside everyone else)
     await sprStart();
-    { const woke = new Set(), wait = new Set((await castPlan()).map(e => e.k)), okNow = role => !wait.has('vrm:' + role) && !(worn(role) && wait.has(worn(role)));
-      const wake = async role => { if (woke.has(role) || !ROLES.includes(role)) return; woke.add(role); await back(role); };
-      for (const role of ROLES) if (okNow(role)) await wake(role);   // (those this browser keeps already are woken at once: the family first, then the brothers and the toymakers)
-      if (await castIn(null, async k => { wait.delete(k); const role = String(k).split(':')[1]; if (role && okNow(role)) await wake(role); })) castLine();   // (and everyone else as each one arrives, while she is on the title or already playing)
-      for (const role of ROLES) await wake(role); }
+    for (const role of ROLES) if (okNow(role)) await wake(role);   // (those this browser keeps already are woken at once: the family first, then the brothers and the toymakers)
+    if (await castIn(null, got)) castLine();   // (and everyone else as each one arrives, while she is on the title or already playing)
+    for (const role of ROLES) if (!wait.has('vrm:' + role)) await wake(role);   // (everyone who is in by now; those still on the way are woken when they arrive)
     LD.chars = true;   // (every character in: from here she may skip the rest)
     await world; if (LD.s.world) LD.s.world.d = LD.s.world.n; ldLine('Lighting the candles…');
     await Chapel.warm((i, n) => { const w = LD.s.warm; w.n = n; w.d = i; if (i % 12 === 0 || i === n) ldDraw(); });   // every shader made now, not with a stutter later
