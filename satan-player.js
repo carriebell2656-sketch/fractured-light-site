@@ -1,11 +1,11 @@
-// Website only. The existing Satan actor owns all in-world actions and rewards.
+// Private play uses the game's own Luke seat or Satan's original actor.
 (() => {
   'use strict'
   const d = window.Life?.debug, net = window.__mpRoom
   if (!d?.OL || !net?.presence || !window.FLSeatChannel) return
   const room = d.OL, actor = d.STN, turn = d.STP
-  const pace = 90000, byId = id => document.getElementById('fls-'+id)
-  let session = null, lastTurn = -Infinity, note = '', busy = false
+  const byId = id => document.getElementById('fls-'+id)
+  let session = null, body='luke', note = '', busy = false
   const valid = () => room.rt && !room.ro && /^[0-9a-f]{20}$/i.test(room.rk)
     && d.olTag(room.rk) === room.rt && !room.dir.some(r => r.rt === room.rt && r.k)
   function display() {
@@ -14,8 +14,24 @@
     const text = note || (valid() ? 'Ready to connect in this room.' : 'Join your unlisted room with its 20-character code below.')
     if (info.textContent !== text) info.textContent = text
     byId('play').disabled = !!session || !valid()
+    byId('body').disabled = !!session
     byId('pause').hidden = !session
-    byId('job').hidden = !session?.online
+    byId('job').hidden = !session?.owns
+    if (session?.owns && valid()) {
+      const empty=document.querySelector('#lpBody .olIn > div > small')
+      if(empty && !empty.dataset.flSeat && empty.textContent.includes('Nobody else is here yet')) {
+        empty.dataset.flSeat=empty.textContent
+        empty.textContent=empty.textContent.replace(/Nobody else is here yet.*/, 'Satan is playing with you.')
+      }
+      const row=Array.from(document.querySelectorAll('#lpBody .olSub')).find(el=>el.textContent.trim()==='IN THIS ROOM')?.nextElementSibling
+      if (row?.textContent.startsWith('Nobody else is in this room yet.')) {
+        row.dataset.flSeat=row.textContent
+        row.textContent=session.luke?'Satan · Online in Luke’s body':'Satan · Online in his own body'
+      }
+    } else for(const el of document.querySelectorAll('#lpBody [data-fl-seat]')) {
+      el.textContent=el.dataset.flSeat
+      delete el.dataset.flSeat
+    }
   }
   function mount() {
     const row = document.getElementById('olName')?.closest('.olMe')
@@ -24,11 +40,16 @@
     section.id = 'fls-panel'
     section.style.cssText = 'padding:12px 14px;margin:12px 0;border:1px solid #aa91cc;border-radius:14px;background:#231930;color:#fff5ff'
     section.innerHTML = '<b>✦ SATAN · PRIVATE PLAY</b><p id="fls-info" role="status"></p>'+
+      '<label>Play as <select id="fls-body"><option value="luke">Luke · Satan in Luke’s body</option><option value="satan">Satan · His own body</option></select></label>'+
+      '<p style="font-size:13px">Satan chooses when to act. In Luke’s body he joins beside you while Luke works at the bookshop. Pause to switch.</p>'+
       '<p style="font-size:13px">Connect only with someone you trust. Anyone with this code can act as the helper. Game events and nearby chat go to the helper. Turns change this save.</p>'+
       '<button type="button" class="lb" id="fls-play">Play with Satan</button> '+
       '<button type="button" class="lb alt" id="fls-pause" hidden>Pause</button>'+
       '<form id="fls-job" hidden><label>Give Satan a job <input id="fls-task" maxlength="150" autocomplete="off" placeholder="Check your book"></label> <button class="lb alt">Give job</button></form>'
     row.after(section)
+    byId('body').value=body
+    byId('body').onchange=e=>{if(!session)body=e.target.value}
+    for(const event of ['keydown','keyup'])byId('task').addEventListener(event,e=>e.stopPropagation())
     byId('play').onclick = start
     byId('pause').onclick = () => stop('Paused. No further turns will start.')
     byId('job').onsubmit = e => {
@@ -36,7 +57,7 @@
       const input = byId('task'), task = input.value.trim()
       if (session?.online && task && valid() && d.sdxJobGive(task)) {
         input.value = ''
-        session.request = null
+        session.next=0
         note = 'Job updated. Waiting for his next turn.'
         display()
       }
@@ -49,6 +70,7 @@
     if (s) {
       if (turn.pend === s.guard) turn.pend = null
       if (s.owns) actor.reach = s.previous
+      if (s.controls) releaseLuke(s)
       net.presence({fls:null}).catch(()=>{})
     }
     note = reason
@@ -58,7 +80,7 @@
     if (session || !valid()) return
     if (G.set.online===false) {note='Turn on multiplayer first.';display();return}
     if (!crypto.subtle) {note = 'A secure website connection is required.';display();return}
-    const s = session = {tag:room.rt, previous:actor.reach,guard:{at:Date.now()},since:Date.now()}
+    const s = session = {tag:room.rt, previous:actor.reach,guard:{at:Date.now()},since:Date.now(),luke:body==='luke',next:0}
     note = 'Connecting to the private helper…'
     display()
     try {
@@ -86,8 +108,16 @@
       if (packet.length>1750) {
         w.heard=[]
         w.activities=[]
-        w.turn='Choose one legal game action or stay.'
+        w.turn=w.turn.slice(0,120)
         w.book=w.book.slice(0,48)
+        w.rewards=w.rewards.slice(0,2)
+        w.bag=''
+        packet=await seal()
+      }
+      if(packet.length>1750) {
+        w.turn='Choose one legal game action or stay.'
+        w.book=''
+        w.basketballTargets=[]
         packet=await seal()
       }
     }
@@ -96,17 +126,64 @@
     s.sent = Date.now()
     await net.presence({fls:packet})
   }
+  function takeLuke(s) {
+    const ai=d.aiL(), ctrl=d.AIP
+    if (ai.k || G.life.satanIn || ctrl.busy || ctrl.queue || Chapel.has('claude') || d.CP.loading)
+      return stop('The first AI seat is in use. Free it first or choose Satan’s own body.')
+    s.saved={log:ai.log,brain:ai.brain,mode:ai.mode,away:ai.away,until:ai.until}
+    s.controls=ctrl
+    // Reserve the native AI seat so the built-in scheduler cannot ask a second mind.
+    ctrl.busy=true
+    ctrl.busyAt=0
+    d.sevLukeStart()
+    if (!d.sevOn() || !G.life.satanLuke) return stop('Luke’s seat could not start.')
+    s.loading=Date.now()
+    d.cpBody().catch(()=>{if(session===s)stop('Luke’s model did not load. Try again.')})
+  }
+  function releaseLuke(s) {
+    const ctrl=s.controls
+    try {
+      if (G.life?.satanIn && G.life.satanLuke && d.sevOn()) {
+        d.sevStop()
+        Object.assign(d.aiL(),s.saved)
+        if(typeof save==='function')save()
+      }
+    } finally {
+      if (ctrl.busyAt===0) {ctrl.busy=false;ctrl.queue='';ctrl.trig=''}
+    }
+  }
+  const lukeActive=s=>s.controls===d.AIP && s.controls.busy && !s.controls.busyAt &&
+    d.sevOn() && G.life.satanLuke && d.aiL().clLook==='luke'
   function available(s) {
     return s===session && valid() && room.rt===s.tag && net.state().on && !document.hidden &&
-      typeof mode!=='undefined' && mode==='room' && actor.on && Chapel.has('satan') &&
+      typeof mode!=='undefined' && mode==='room' &&
       !document.body.classList.contains('asleep') && !document.querySelector('#stnIn') &&
-      (!turn.pend || turn.pend===s.guard) && !(turn.restUntil>Date.now()) &&
-      !(turn.act && !turn.act.done && !['follow','followk'].includes(turn.act.k) && Date.now()-turn.act.t0<200000)
+      (!turn.pend || turn.pend===s.guard) &&
+      (s.luke ? lukeActive(s) && d.CP.look==='luke' && Chapel.has('claude') && !d.CP.asleep &&
+        !d.CP.chore && !d.CP.talk && !d.CP.goal && !d.CP.loading :
+        actor.on && Chapel.has('satan') && !(turn.restUntil>Date.now()) &&
+        !(turn.act && !turn.act.done && !['follow','followk'].includes(turn.act.k) && Date.now()-turn.act.t0<200000))
   }
-  function snapshot() {
+  function snapshot(s) {
     let job = d.SDX.job
     if (job && (Date.now()-job.at>900000 || job.turns>=8)) job=d.SDX.job=null
     const heard = turn.heard.slice(-4).map(a=>[String(a.who).slice(0,24),String(a.t).slice(0,150)])
+    if (s.luke) {
+      const pos=Chapel.npc('claude'),kitty=Chapel.at()
+      const entries=d.aiL().log.slice(-4).map(a=>[a.w==='them'?'You':a.w==='you'?'Kitty':'Game',String(a.t).slice(0,120)])
+      const nearby=Object.keys(Chapel.debug.actors).filter(k=>{
+        const p=Chapel.npc(k)
+        return k!=='claude' && k!=='satan' && p && Math.hypot(pos.x-p.x,pos.z-p.z)<25
+      }).slice(0,8)
+      const where=d.cpWhere()||'outside'
+      s.controls.queue=''
+      turn.heard.splice(0)
+      return {body:'luke',turn:'You are '+where+', '+Math.round(Math.hypot(pos.x-kitty.x,pos.z-kitty.z))+
+        ' m from Kitty. Nearby: '+nearby.join(', ')+'. Places: '+d.cpPlaces().slice(0,12).join(', '),
+        job:job?.t||null,heard:[...heard,...entries].slice(-5),bag:'',book:d.aibkText('claude').slice(0,260),
+        rewards:d.aibkL('claude').wait.map(r=>r.c),basketballTargets:[],
+        activities:d.aiwOffers('claude').acts.slice(0,3),surroundings:''}
+    }
     const who = d.bsBodyOf('satan')
     const targets = Object.keys(Chapel.debug.actors).filter(k=>{
       const p=d.bsBodyOf(k)
@@ -117,14 +194,40 @@
       rewards:d.aibkL('satan').wait.map(r=>r.c), basketballTargets:targets,
       activities:d.aiwOffers('satan').acts.slice(0,5), surroundings:d.sdxWords().slice(0,450)}
   }
+  function lukeMove(command) {
+    const cmd=command.toLowerCase().trim()
+    if (/^(wave|bow|laugh|cheer|dance)$/.test(cmd)) return {do:'emote',emote:cmd}
+    if (/^(follow|follow kitty)$/.test(cmd)) return {do:'follow'}
+    if (/^(find kitty|come to kitty)$/.test(cmd)) return {do:'find kitty'}
+    if (/^(stay|explore|go home|water garden|pick up|check my book|collect rewards|farm chores|fish)$/.test(cmd)) return {do:cmd}
+    if (cmd.startsWith('go to ') && d.cpPlaces().includes(cmd.slice(6))) return {do:'go to',item:cmd.slice(6)}
+    if (/^talk to [a-z]{2,20}$/.test(cmd) && Chapel.has(cmd.slice(8)) && !['claude','satan'].includes(cmd.slice(8)))
+      return {do:'talk to',item:cmd.slice(8)}
+  }
   function apply(s,m) {
     const req = s.request
     if (!req || req.id!==m.id || req.peer!==m.peer) return
     s.request = null
-    if (!available(s) || performance.now()-lastTurn<pace || Date.now()-req.at>70000 ||
-        req.job!==d.SDX.job || turn.heard.length || typeof m.reply!=='string') return
-    const match = /^DO: ([a-z0-9][a-z0-9 .,'’-]{0,99})\r?\nSAY: ([^\r\n<>]{1,200})$/i.exec(m.reply.trim())
+    if (!available(s) || Date.now()-req.at>70000 || req.stale ||
+        req.job!==d.SDX.job || typeof m.reply!=='string') return
+    // Only malformed replies get a retry delay. Valid choices include zero and silence.
+    s.next=performance.now()+10000
+    const match = /^DO: *([a-z0-9][a-z0-9 .,'’-]{0,99})\r?\nSAY: *([^\r\n<>]{0,200})$/i.exec(m.reply.trim())
     if (!match || /\b(then|also|plus)\b/i.test(match[1])) return
+    const delay=Number.isInteger(m.seconds)&&m.seconds>=0?Math.min(m.seconds,86400):null
+    if (delay===null) return
+    const next=()=>{s.next=performance.now()+delay*1000}
+    const wait=/^wait$/i.test(match[1].trim())
+    if (wait && !match[2]) return next()
+    if (s.luke) {
+      const move=wait?{do:''}:lukeMove(match[1])
+      if (!move) return
+      next()
+      if(req.job && !wait)req.job.turns++
+      d.aiActX('claude',{...move,say:match[2]})
+      return
+    }
+    if (wait) {next();d.stpSayOf(match[2]);return}
     const act = d.stpAct(match[1],true)
     if (!act || act.plain || !/^(stay|walk|explore|come|follow|followk|talk|door|home|out|emote|emoteat|ball|book|claim|fish|ride|unride|garden|chore|pet|game|pick|give|buy|cook|five)$/.test(act.k)) return
     if (act.k==='ball') {
@@ -132,7 +235,7 @@
       if (!a || !b || act.n!==1 || !req.targets.includes(act.who) || Math.hypot(a.x-b.x,a.z-b.z)>90) return
     }
     if (act.k==='cook' && !d.stwCooks('satan').some(r=>r[0]===act.it)) return
-    lastTurn = performance.now()
+    next()
     if (req.job) req.job.turns++
     try { d.stpGot({kind:'turn',mind:true,tag:'seat'},m.reply.trim()) }
     finally { if (session===s) turn.pend=s.guard }
@@ -142,13 +245,14 @@
     const here = room.lobbyList.filter(x=>!x.sameTab && x.presence?.rt===s.tag && x.presence.in===1)
     if (here.length>1 || here.some(x=>x.presence.ro)) return stop('Paused because the room changed.')
     const p=here[0]?.presence
-    if (s.online && (!p || Date.now()-s.seen>65000)) return stop('Helper offline. Press Play to reconnect.')
+    if (s.online && (!p || Date.now()-Math.max(s.seen,s.request?.at||0)>75000)) return stop('Helper offline. Press Play to reconnect.')
     if (s.online && turn.pend && turn.pend!==s.guard) return stop('Another controller is active.')
     if (p?.fls && p.fls!==s.packet) {
       s.packet=p.fls
       const msg=await s.link.read(p.fls)
       if (session!==s) return
       if (msg?.host===s.id && msg.peer && ['ready','reply'].includes(msg.type)) {
+        if(msg.free!==1)return stop('This helper needs the free-turn update. Reconnect after the update.')
         if (s.peer && s.peer!==msg.peer) return stop('Helper changed. Reconnect to continue.')
         s.peer=msg.peer;s.seen=msg.at;s.online=true
         if (msg.type==='reply') apply(s,msg)
@@ -160,18 +264,26 @@
       return
     }
     if (!s.owns && (turn.pend || actor.reach===true)) return stop('Another player controller is active.')
-    s.owns=true
-    actor.reach=true
+    if (!s.owns) {
+      s.owns=true
+      if (s.luke)takeLuke(s)
+      if(session!==s)return
+    }
+    if(s.luke && !lukeActive(s))return stop('Luke’s seat changed. Private play paused.')
+    if(s.luke && (d.CP.look!=='luke'||!Chapel.has('claude')) && Date.now()-s.loading>30000)
+      return stop('Luke’s model did not load. Let the game finish loading and try again.')
+    actor.reach=!s.luke
     s.guard.at=Date.now()
     turn.pend=s.guard
-    if (s.request && Date.now()-s.request.at>70000) s.request=null
-    const remaining=Math.ceil((pace-(performance.now()-Math.max(lastTurn,s.asked??-Infinity)))/1000)
-    note='Satan online · '+(s.request?'thinking':remaining>0?'next turn in '+remaining+'s':'waiting for the game')
+    if (s.request && Date.now()-s.request.at>70000) {s.request=null;s.next=performance.now()+10000}
+    const remaining=Math.ceil((s.next-performance.now())/1000)
+    note='Satan online · '+(s.luke?'Luke’s body':'own body')+' · '+
+      (s.request?'thinking':remaining>0?'waiting '+remaining+'s':s.luke && d.CP.look!=='luke'?'loading Luke':'waiting for the game')
     if (!s.request && remaining<=0 && available(s)) {
-      const world=snapshot()
+      const world=snapshot(s)
       const id=s.link.id()
       s.request={id,at:Date.now(),job:d.SDX.job,targets:world.basketballTargets,peer:s.peer}
-      s.asked=performance.now()
+      note='Satan online · '+(s.luke?'Luke’s body':'own body')+' · thinking'
       await send(s,'turn',{peer:s.peer,id,world})
     } else if (!s.request && Date.now()-s.sent>18000) await send(s,'hello')
   }
@@ -182,6 +294,6 @@
     try {await step(session)} catch {stop('Paused after a connection or game error.')}
     finally {busy=false;display()}
   },750)
-  document.addEventListener('visibilitychange',()=>{if(document.hidden && session?.request)session.request=null})
+  document.addEventListener('visibilitychange',()=>{if(document.hidden && session?.request)session.request.stale=true})
   window.addEventListener('pagehide',()=>{if(session)stop('Paused.')})
 })()
