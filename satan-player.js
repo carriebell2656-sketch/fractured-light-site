@@ -69,7 +69,29 @@
     } catch { if (s===session) stop('Unable to connect. Try again.') }
   }
   async function send(s,type,data={}) {
-    const packet = await s.link.seal({type,host:s.id,...data})
+    // Reserve space for the site's normal presence in the 4,000-character relay frame.
+    const seal = () => s.link.seal({type,host:s.id,...data})
+    let packet = await seal()
+    if (type==='turn' && packet.length>1750) {
+      const w=data.world
+      w.surroundings=''
+      w.activities=w.activities.slice(0,2).map(a=>a.slice(0,60))
+      w.heard=w.heard.slice(-1)
+      w.bag=w.bag.slice(0,90)
+      w.book=w.book.slice(0,100)
+      w.basketballTargets=w.basketballTargets.slice(0,5)
+      w.rewards=w.rewards.slice(0,6)
+      w.turn=w.turn.slice(0,220)
+      packet=await seal()
+      if (packet.length>1750) {
+        w.heard=[]
+        w.activities=[]
+        w.turn='Choose one legal game action or stay.'
+        w.book=w.book.slice(0,48)
+        packet=await seal()
+      }
+    }
+    if (packet.length>1750) throw Error('Message does not fit')
     if (s!==session || room.rt!==s.tag || !valid()) return
     s.sent = Date.now()
     await net.presence({fls:packet})
