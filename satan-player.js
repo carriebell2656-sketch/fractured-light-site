@@ -5,6 +5,8 @@
   if (!d?.OL || !net?.presence || !window.FLSeatChannel) return
   const room = d.OL, actor = d.STN, turn = d.STP
   const byId = id => document.getElementById('fls-'+id)
+  const chatStyle = "Talk like friends playing together. Answer Kitty directly in everyday words. Dry humor is fine. Skip grand speeches, cryptic metaphors and life lessons unless asked. If there's nothing new, silence is fine."
+  const basicMoves = 'Moves: stay, follow Kitty, wave, explore, check my book, collect rewards.'
   let session = null, body='luke', note = '', busy = false
   const valid = () => room.rt && !room.ro && /^[0-9a-f]{20}$/i.test(room.rk)
     && d.olTag(room.rk) === room.rt && !room.dir.some(r => r.rt === room.rt && r.k)
@@ -98,24 +100,34 @@
       const w=data.world
       w.surroundings=''
       w.activities=w.activities.slice(0,2).map(a=>a.slice(0,60))
-      w.heard=w.heard.slice(-1)
+      w.heard=w.heard.slice(w.body==='satan'?-2:-1)
+      if(w.body==='satan') w.recent=w.recent.slice(-2)
       w.bag=w.bag.slice(0,90)
       w.book=w.book.slice(0,100)
       w.basketballTargets=w.basketballTargets.slice(0,5)
       w.rewards=w.rewards.slice(0,6)
-      w.turn=w.turn.slice(0,220)
+      if(w.body==='satan') {
+        const place=w.turn.split(' Moves:')[0].slice(0,120)
+        w.turn=place+' '+basicMoves+' Also: come to Kitty, go to pond, talk to someone, sling a basketball at a target, dance, fish, ride, farm chores, pet an animal, race Kitty, '+(actor.state==='in'?'come out.':'go inside.')
+      } else w.turn=w.turn.slice(0,220)
       packet=await seal()
       if (packet.length>1750) {
-        w.heard=[]
+        w.heard=w.body==='satan'?w.heard.slice(-1):[]
+        if(w.body==='satan') w.recent=w.recent.slice(-1)
         w.activities=[]
-        w.turn=w.turn.slice(0,120)
+        w.turn=w.body==='satan'?basicMoves:w.turn.slice(0,120)
         w.book=w.book.slice(0,48)
         w.rewards=w.rewards.slice(0,2)
         w.bag=''
         packet=await seal()
       }
       if(packet.length>1750) {
-        w.turn='Choose one legal game action or stay.'
+        w.turn=w.body==='satan'?basicMoves:'Choose one legal game action or stay.'
+        if(w.body==='satan') {
+          w.recent=[]
+          w.rewards=[]
+          w.heard=w.heard.map(([name,line])=>[name.slice(0,16),line.slice(0,60)])
+        }
         w.book=''
         w.basketballTargets=[]
         packet=await seal()
@@ -189,10 +201,25 @@
       const p=d.bsBodyOf(k)
       return p && who && d.sdxBallWho(k)===k && Math.hypot(p.x-who.x,p.z-who.z)<=90
     })
-    return {turn:d.stpTurnText('seat'), job:job?.t || null, heard,
+    // Keep the native game bookkeeping and moves. The helper owns the reply format.
+    const moves=d.stpTurnText('seat').replace(/Pick yourself, in two lines\.\s*DO:\s*/i,'Moves: ')
+      .replace(/\s*SAY:.*$/i,'').replace(/draw Kitty a picture \(of what\),?\s*/i,'')
+    const recent=(s.lines||[]).filter(line=>Date.now()-line.at<180000).map(line=>line.pair)
+    const world={body:'satan',chatStyle,turn:moves,job:job?.t || null,recent,heard,
       bag:d.stqBagText(10), book:d.aibkText('satan').slice(0,400),
       rewards:d.aibkL('satan').wait.map(r=>r.c), basketballTargets:targets,
       activities:d.aiwOffers('satan').acts.slice(0,5), surroundings:d.sdxWords().slice(0,450)}
+    remember(s,heard.filter(([name])=>name!=='Aura'))
+    return world
+  }
+  function remember(s,pairs) {
+    s.lines=[...(s.lines||[]),...pairs.map(pair=>({at:Date.now(),pair}))].slice(-4)
+  }
+  function speak(s,fn) {
+    const before=turn.said.at(-1)
+    fn()
+    const line=turn.said.at(-1)
+    if(line && line!==before && line.t)remember(s,[['You',String(line.t).slice(0,150)]])
   }
   function lukeMove(command) {
     const cmd=command.toLowerCase().trim()
@@ -227,7 +254,7 @@
       d.aiActX('claude',{...move,say:match[2]})
       return
     }
-    if (wait) {next();d.stpSayOf(match[2]);return}
+    if (wait) {next();speak(s,()=>d.stpSayOf(match[2]));return}
     const act = d.stpAct(match[1],true)
     if (!act || act.plain || !/^(stay|walk|explore|come|follow|followk|talk|door|home|out|emote|emoteat|ball|book|claim|fish|ride|unride|garden|chore|pet|game|pick|give|buy|cook|five)$/.test(act.k)) return
     if (act.k==='ball') {
@@ -237,7 +264,7 @@
     if (act.k==='cook' && !d.stwCooks('satan').some(r=>r[0]===act.it)) return
     next()
     if (req.job) req.job.turns++
-    try { d.stpGot({kind:'turn',mind:true,tag:'seat'},m.reply.trim()) }
+    try { speak(s,()=>d.stpGot({kind:'turn',mind:true,tag:'seat'},m.reply.trim())) }
     finally { if (session===s) turn.pend=s.guard }
   }
   async function step(s) {
