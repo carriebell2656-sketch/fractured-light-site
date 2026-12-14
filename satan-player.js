@@ -5,11 +5,225 @@
   if (!d?.OL || !net?.presence || !window.FLSeatChannel) return
   const room = d.OL, actor = d.STN, turn = d.STP
   const byId = id => document.getElementById('fls-'+id)
-  const chatStyle = "Talk like friends playing together. Answer Kitty directly in everyday words. Dry humor is fine. Skip grand speeches, cryptic metaphors and life lessons unless asked. If there's nothing new, silence is fine."
+  const chatStyle = "Adult game role: calm, quietly commanding, low and velvety, dry wit. Talk casually to Kitty. Short, direct replies. Playful teasing and light innuendo when welcome. No romance, pressure, explicit talk, grand speeches or metaphors. Silence is fine."
   const basicMoves = 'Moves: stay, follow Kitty, wave, explore, check my book, collect rewards.'
   let session = null, body='luke', note = '', busy = false
   const valid = () => room.rt && !room.ro && /^[0-9a-f]{20}$/i.test(room.rk)
     && d.olTag(room.rk) === room.rt && !room.dir.some(r => r.rt === room.rt && r.k)
+  const normalize = text=>String(text).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+  const keyOf=s=>s.luke?'claude':'satan'
+  function catalog() {
+    const moves=new Map(),clips=new Map()
+    function put(id,label,group,clip='',kind='solo') {
+      const m={id,label,group,clip,kind}
+      moves.set(id,m)
+      return m
+    }
+    function solo(label,clip,group='Gestures') {
+      if(!clip || typeof clip!=='string')return
+      const name=normalize(label)
+      if(clips.has(clip)) {
+        const m=clips.get(clip)
+        if(!moves.has('emote '+name))moves.set('emote '+name,m)
+        return
+      }
+      let id='emote '+(name||'custom '+(clips.size+1))
+      if(moves.has(id)) {label=label+' ('+group+')';id+=' '+normalize(group)}
+      while(moves.has(id))id+=' 2'
+      clips.set(clip,put(id,label,group,clip))
+    }
+    for(const [name,v] of Object.entries(d.CPEMO))solo(name,v[0])
+    for(const [name,v] of Object.entries(d.STPEMO))solo(name,v[0])
+    for(const [clip,name] of [...d.EMOTES,...d.MV.feel,...d.MV.floor])solo(name,clip)
+    for(const name of d.EMXN)solo(name,'EM '+name,'Expressions')
+    for(const name of d.FDNN)solo(name,'FD '+name,'Dances')
+    const sweet=["SD_01_Bubble_Dance","SD_02_Cherish_Pop_Dance","SD_03_Love_You_Pop_Dance","SD_04_Superlove_Pop_Dance","SD_05_Denim_Pop_Dance","SD_06_Shake_It_Off_Dance","SD_07_Boom_Dance","SD_08_OMG_Groove","SD_09_Indoor_Swing","SD_10_All_Night_Dance","SD_11_Jazz_Twirl_Leap","SD_12_Magic_Genie_Arms","SD_13_Arm_Circle_Shuffle_Tap_Style","SD_14_You_Groove","SD_15_Big_Heart_Gesture","SD_16_Elegant_Bow","SD_17_Ballerina_Pop_Routine"]
+    for(const clip of sweet)solo(clip.slice(6).replaceAll('_',' '),clip,'Dances')
+    for(const e of d.emoL())solo(String(e.name||'Custom move').slice(0,48),e.clip,'Learned')
+    const base={hands:'Hold hands',hug:'Hug',tickle:'Tickle',piggy:'Piggyback',snuggle:'Snuggle',kiss:'A little kiss',chin:'Chin rubs',bearhug:'Bear hug',lap:'Lap sit',princess:'Princess carry'}
+    for(const [k,v] of Object.entries(base))put('together '+k,v,'Together',k,'pair')
+    for(const [k,v] of Object.entries(d.TGX))put('together '+k,v[0],'Together',k,'shared')
+    for(const [k,v] of Object.entries(d.TGXV))put('together '+k,v[0],'Together',k,'extra')
+    put('together double','Double Trouble','New together','double','new')
+    put('together mirror','Mirror Me','New together','mirror','new')
+    for(const [alias,name] of Object.entries({huff:'double stomp', 'wag finger':'no no no','cool wave':'cool hey','call over':'call you over','point at self':'point at myself','point over there':'point','no way':'disagree'})){
+      const m=moves.get('emote '+name)
+      if(m)moves.set('emote '+alias,m)
+    }
+    return {moves,items:[...new Set(moves.values())]}
+  }
+  function menu(s) {
+    const select=byId('move')
+    if(!select || !s?.owns || select.options.length)return
+    s.catalog=catalog()
+    for(const name of ['New together','Together','Gestures','Expressions','Dances','Learned']){
+      const items=s.catalog.items.filter(x=>x.group===name)
+      if(!items.length)continue
+      const group=document.createElement('optgroup')
+      group.label=name+' ('+items.length+')'
+      for(const m of items)group.append(new Option(m.label,m.id))
+      select.append(group)
+    }
+    select.value=s.pick||'together double'
+    select.onchange=()=>{s.pick=select.value}
+    byId('ask').onclick=()=>{
+      if(s!==session||!valid()||s.offer||s.invitation||s.playing)return
+      const move=s.catalog.moves.get(select.value)
+      if(!move)return
+      if(move.kind!=='solo'&&!closeBy(s)){s.feedback='Walk up to Satan first, then ask.';return}
+      s.invitation={move,expires:Date.now()+100000}
+      s.feedback='Asked for '+move.label+'. Waiting for his choice.'
+      s.next=0
+      display()
+    }
+    byId('cancel').onclick=()=>{if(session===s){s.invitation=null;s.feedback='Request withdrawn.';display()}}
+  }
+  function closeBy(s) {
+    const a=Chapel.npc(keyOf(s)),p=Chapel.at()
+    return !!(a&&p&&(s.luke||actor.state!=='in')&&Math.hypot(a.x-p.x,a.z-p.z)<=3 &&
+      !Chapel.carried?.()&&!Chapel.duoing?.()&&!Chapel.mounted?.()&&!Chapel.npcRiding?.(keyOf(s)))
+  }
+  function decorate(s,w) {
+    s.catalog??=catalog()
+    const choices=s.catalog.items.filter(m=>m.kind==='solo'||closeBy(s))
+    const index=s.cursor||0
+    s.cursor=(index+4)%choices.length
+    w.chatStyle=chatStyle
+    w.moves='Other valid DO choices: '+[0,1,2,3].map(i=>choices[(index+i)%choices.length].id).join(', ')
+    if(s.invitation){
+      const m=s.invitation.move
+      w.invite='Kitty requests '+m.label+'. To accept use DO: '+m.id+'. Otherwise choose another action.'
+    }
+    return w
+  }
+  function resolveMove(s,cmd) {
+    const id=normalize(cmd)
+    const move=s.catalog.moves.get(id)
+    if(move)return move
+    if(id==='together'||id.startsWith('together '))return s.catalog.items.find(x=>x.kind!=='solo' && 'together '+normalize(x.label)===id)
+    return null
+  }
+  function canPlay(s) {
+    const here=room.lobbyList.filter(x=>!x.sameTab&&x.presence?.rt===s.tag&&x.presence.in===1)
+    return !!(session===s && s.owns && here.length===1 && !here[0].presence.ro && G.set.online!==false &&
+      Date.now()-s.seen<75000 && available(s))
+  }
+  function clearOffer(s) {
+    if(s.offer){s.offer.el.remove();s.offer=null;display()}
+  }
+  function offer(s,m) {
+    const el=document.createElement('aside')
+    el.id='fls-invite'
+    el.setAttribute('role','dialog')
+    el.setAttribute('aria-label','Play together')
+    el.style.cssText='position:fixed;z-index:2147483600;bottom:15%;left:50%;transform:translateX(-50%);width:min(350px,88vw);box-sizing:border-box;padding:16px;text-align:center;border-radius:18px;color:white;background:#281d39;border:2px solid #dfbdf6;font:16px system-ui'
+    const title=document.createElement('p')
+    title.textContent='Satan invites you · '+m.label
+    el.append(title)
+    s.offer={el,expires:Date.now()+24000}
+    for(const yes of [true,false]){
+      const btn=document.createElement('button')
+      btn.type='button';btn.className=yes?'lb':'lb alt';btn.textContent=yes?'Join':'Pass'
+      btn.onclick=()=>{
+        if(s.offer?.el!==el)return
+        const active=Date.now()<s.offer.expires
+        clearOffer(s)
+        if(yes&&active&&canPlay(s)&&closeBy(s))perform(s,m)
+        else s.feedback='Invitation closed.'
+        display()
+      }
+      el.append(btn)
+    }
+    document.body.append(el)
+  }
+  let newPack=null
+  async function loadDuo() {
+    if(!newPack)newPack=(async()=>{
+      const r=await fetch('anims/private-duets.json')
+      if(!r.ok)throw Error('Dance pack unavailable')
+      const clips=await r.json(),buffers={}
+      for(const name of ['FL Double','FL Mirror','FL Mirror R']){
+        buffers[name]=Uint8Array.from(atob(clips[name]),c=>c.charCodeAt(0)).buffer
+      }
+      await Chapel.anims(buffers)
+      if(!Object.keys(buffers).every(n=>Chapel.animLen(n)>0))throw Error('Invalid dance pack')
+    })().catch(e=>{newPack=null;throw e})
+    return newPack
+  }
+  function cleanupDance(s) {
+    if(!s.activeDance)return
+    for(const [who,clip] of s.activeDance)if(Chapel.emoting(who)===clip)Chapel.emote(who,null)
+    s.activeDance=null
+  }
+  function duet(s,m) {
+    const who=keyOf(s),p=Chapel.at(),a=Chapel.npc(who),mirror=m.clip==='mirror'
+    const front=Math.atan2(a.x-p.x,a.z-p.z)
+    const ry=mirror?front:p.ry
+    const angle=mirror?front:ry+Math.PI/2
+    let pos
+    for(const dist of [1.95,1.6,1.3]){
+      for(const offset of [0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4]){
+        const x=p.x+Math.sin(angle+offset)*dist,z=p.z+Math.cos(angle+offset)*dist
+        if(Chapel.free(x,z)){pos={x,z,offset};break}
+      }
+      if(pos)break
+    }
+    if(!pos)return false
+    const {x,z,offset}=pos
+    const face=mirror?Math.atan2(p.x-x,p.z-z):ry+(offset===Math.PI?0:offset)
+    if(mirror)Chapel.turnTo(x,z)
+    else Chapel.turnTo(p.x+Math.sin(face),p.z+Math.cos(face))
+    const player=mirror?'FL Mirror':'FL Double',other=mirror?'FL Mirror R':'FL Double'
+    Chapel.stand(who,{x,z,ry:face})
+    Chapel.followHold?.(who,5.2,{x:x+Math.sin(face)*2,z:z+Math.cos(face)*2})
+    d.wxPin?.(who,5.2)
+    s.activeDance=[['player',player],[who,other]]
+    if(!Chapel.emote('player',player)||!Chapel.emote(who,other)){cleanupDance(s);return false}
+    const dance=s.activeDance
+    setTimeout(()=>{if(dance===s.activeDance)cleanupDance(s)},5120)
+    return true
+  }
+  async function perform(s,m) {
+    if(s.playing||!canPlay(s))return
+    s.playing=true
+    const who=keyOf(s),k=m.clip
+    let duration=3,ok=false
+    try {
+      if(m.kind==='new')await loadDuo()
+      if(m.kind==='solo')await d.emxNeed(k)
+      if(m.kind==='shared')await Promise.all(d.TGX[k].slice(2,4).filter(Boolean).map(c=>d.emxNeed(c)))
+      if(m.kind==='extra')await Promise.all(d.TGXV[k].slice(2,4).flat().filter(Boolean).map(c=>d.emxNeed(c)))
+      if(!canPlay(s)||m.kind!=='solo'&&!closeBy(s))return
+      if(m.kind==='solo'){
+        if(!s.luke&&actor.state==='in'){s.feedback='He is inside his house.';return}
+        duration=Math.max(1,Math.min(30,Chapel.animLen(k)))
+        ok=!!Chapel.emote(who,k)
+      } else {
+        document.getElementById('olBye')?.click()
+        if(m.kind==='new'){ok=duet(s,m);duration=5.2}
+        else if(m.kind==='shared'){ok=d.tgxPlay(who,'Satan',k,'her');duration=d.TGX[k][4]+.4}
+        else if(m.kind==='extra'){ok=d.tgxvPlay(who,'Satan',k,'her');duration=d.TGXV[k][4]+.4}
+        else if(!s.luke)ok=d.stzStart(k)
+        else ok=['piggy','princess'].includes(k)?d.tgCarry(who,'Satan',k):d.tgStart(who,'Satan',k)
+      }
+    } catch {ok=false}
+    finally {
+      s.playing=false
+      if(ok)s.emoteEnd=performance.now()+duration*1000
+      s.feedback=ok?'Played '+m.label+'.':'Couldn’t play '+m.label+'. Check space, distance and animation loading.'
+    }
+  }
+  function handleEmote(s,m,accepted,say) {
+    if(say) {
+      if(s.luke)d.aiActX('claude',{do:'',say})
+      else speak(s,()=>d.stpSayOf(say))
+    }
+    if(m.kind==='solo'||accepted)perform(s,m)
+    else if(closeBy(s))offer(s,m)
+    else s.feedback='Move closer to play together.'
+  }
+
+
   function display() {
     const info = byId('info')
     if (!info) return
@@ -19,6 +233,14 @@
     byId('body').disabled = !!session
     byId('pause').hidden = !session
     byId('job').hidden = !session?.owns
+    byId('gestures').hidden=!session?.owns
+    if(session?.owns){
+      menu(session)
+      byId('ask').disabled=!!(session.invitation||session.offer||session.playing)
+      byId('cancel').hidden=!session.invitation
+      const msg=session.feedback||'Choose a move to suggest. Come close for paired moves. Either of you can pass.'
+      if(byId('reply').textContent!==msg)byId('reply').textContent=msg
+    }
     if (session?.owns && valid()) {
       const empty=document.querySelector('#lpBody .olIn > div > small')
       if(empty && !empty.dataset.flSeat && empty.textContent.includes('Nobody else is here yet')) {
@@ -47,11 +269,16 @@
       '<p style="font-size:13px">Connect only with someone you trust. Anyone with this code can act as the helper. Game events and nearby chat go to the helper. Turns change this save.</p>'+
       '<button type="button" class="lb" id="fls-play">Play with Satan</button> '+
       '<button type="button" class="lb alt" id="fls-pause" hidden>Pause</button>'+
+      '<section id="fls-gestures" hidden style="margin:12px 0;border-top:1px solid #aa91cc66;padding-top:10px">'+
+      '<label for="fls-move"><b>Emotes &amp; moves together</b></label>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px"><select id="fls-move" style="min-width:0;max-width:100%;flex:1 1 175px;font:inherit;color:#241733;background:#fff3fd;padding:6px;border-radius:9px"></select>'+
+      '<button type="button" class="lb" id="fls-ask">Ask Satan</button><button type="button" class="lb alt" id="fls-cancel" hidden>Cancel</button></div>'+
+      '<p id="fls-reply" role="status" style="font-size:14px;margin:6px 0"></p></section>'+
       '<form id="fls-job" hidden><label>Give Satan a job <input id="fls-task" maxlength="150" autocomplete="off" placeholder="Check your book"></label> <button class="lb alt">Give job</button></form>'
     row.after(section)
     byId('body').value=body
     byId('body').onchange=e=>{if(!session)body=e.target.value}
-    for(const event of ['keydown','keyup'])byId('task').addEventListener(event,e=>e.stopPropagation())
+    for(const event of ['keydown','keyup'])for(const id of ['task','move','body'])byId(id).addEventListener(event,e=>e.stopPropagation())
     byId('play').onclick = start
     byId('pause').onclick = () => stop('Paused. No further turns will start.')
     byId('job').onsubmit = e => {
@@ -70,6 +297,9 @@
     const s = session
     session = null
     if (s) {
+      clearOffer(s)
+      cleanupDance(s)
+      byId('move')?.replaceChildren()
       if (turn.pend === s.guard) turn.pend = null
       if (s.owns) actor.reach = s.previous
       if (s.controls) releaseLuke(s)
@@ -130,6 +360,15 @@
         }
         w.book=''
         w.basketballTargets=[]
+        packet=await seal()
+      }
+      if(packet.length>1750) {
+        w.moves=w.invite?'':'Additional DO choice: emote wave'
+        w.heard=[]
+        w.rewards=[]
+        w.basketballTargets=[]
+        w.turn=basicMoves
+        if(w.job)w.job=w.job.slice(0,80)
         packet=await seal()
       }
     }
@@ -244,6 +483,19 @@
     const delay=Number.isInteger(m.seconds)&&m.seconds>=0?Math.min(m.seconds,86400):null
     if (delay===null) return
     const next=()=>{s.next=performance.now()+delay*1000}
+    if(req.invitation && req.invitation!==s.invitation){s.next=0;return}
+    const gesture=resolveMove(s,match[1])
+    const accepted=!!gesture && gesture.id===req.invitation?.move.id
+    if(req.invitation) {
+      s.invitation=null
+      s.feedback=accepted?'Accepted · '+gesture.label:'He picked another action this time.'
+    }
+    if(gesture) {
+      next()
+      handleEmote(s,gesture,accepted,match[2])
+      return
+    }
+    if(s.invitation){s.next=0;return}
     const wait=/^wait$/i.test(match[1].trim())
     if (wait && !match[2]) return next()
     if (s.luke) {
@@ -268,6 +520,8 @@
     finally { if (session===s) turn.pend=s.guard }
   }
   async function step(s) {
+    if(s.offer && (document.hidden||Date.now()>s.offer.expires||!closeBy(s)))clearOffer(s)
+    if(s.invitation && Date.now()>s.invitation.expires){s.invitation=null;s.feedback='Request expired.'}
     if (G.set.online===false || !valid() || room.rt!==s.tag || !net.state().on) return stop('Disconnected. Rejoin privately to resume.')
     const here = room.lobbyList.filter(x=>!x.sameTab && x.presence?.rt===s.tag && x.presence.in===1)
     if (here.length>1 || here.some(x=>x.presence.ro)) return stop('Paused because the room changed.')
@@ -306,10 +560,10 @@
     const remaining=Math.ceil((s.next-performance.now())/1000)
     note='Satan online · '+(s.luke?'Luke’s body':'own body')+' · '+
       (s.request?'thinking':remaining>0?'waiting '+remaining+'s':s.luke && d.CP.look!=='luke'?'loading Luke':'waiting for the game')
-    if (!s.request && remaining<=0 && available(s)) {
-      const world=snapshot(s)
+    if (!s.request && !s.offer && !s.playing && !(s.emoteEnd>performance.now()) && remaining<=0 && available(s)) {
+      const world=decorate(s,snapshot(s))
       const id=s.link.id()
-      s.request={id,at:Date.now(),job:d.SDX.job,targets:world.basketballTargets,peer:s.peer}
+      s.request={id,at:Date.now(),job:d.SDX.job,targets:world.basketballTargets,peer:s.peer,invitation:s.invitation}
       note='Satan online · '+(s.luke?'Luke’s body':'own body')+' · thinking'
       await send(s,'turn',{peer:s.peer,id,world})
     } else if (!s.request && Date.now()-s.sent>18000) await send(s,'hello')
@@ -324,3 +578,4 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden && session?.request)session.request.stale=true})
   window.addEventListener('pagehide',()=>{if(session)stop('Paused.')})
 })()
+
