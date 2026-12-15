@@ -244,14 +244,92 @@ function kittyEndPreview(){
  let old=kittyPreview;kittyPreview=null;
  if(old.active&&window.Chapel)Chapel.dress("player",old.before||null)
 }
+const kittyFootChoices={socks:["Original","Black","White","Stripes"],shoes:["Original","Noir bow","Pearl bow"]};
+function kittyFootMenu(){
+ const pick=g().kittyFeet||{};
+ return '<details id="kittyFoot"><summary style="cursor:pointer;padding:8px 4px;color:#ffd0e4;font-weight:bold">SOCKS &amp; SHOES</summary>'+Object.entries(kittyFootChoices).map(([key,names])=>'<small>'+key.toUpperCase()+'</small><div class="kmTabs">'+names.map((name,n)=>'<button data-foot="'+key+'" data-choice="'+n+'" aria-pressed="'+((pick[key]||0)===n)+'">'+name+'</button>').join("")+'</div>').join("")+'</details>'
+}
+let kittyFootState;
+function kittyFootRefresh(force){
+ const a=window.Chapel?.debug?.actors?.player,model=a?.vrm?.scene,T=window.Chapel?.debug?.THREE,l=g();
+ if(!model||!l||!T)return;
+ const {socks=0,shoes=0}=l.kittyFeet||{},old=kittyFootState;
+ if(!old&&!socks&&!shoes)return;
+ const outfit=model.children.find(x=>x.name==="outfit");
+ if(!force&&old&&old.model===model&&old.outfit===outfit&&old.socks===socks&&old.shoes===shoes)return;
+ if(old)old.undo.forEach(fn=>fn());
+ kittyFootState=null;
+ if(!socks&&!shoes)return;
+ const undo=[];kittyFootState={model,outfit,socks,shoes,undo};
+ const parts=[];
+ model.traverse(o=>{if(o.isSkinnedMesh)parts.push(o)});
+ const material=o=>[].concat(o.material)[0],shoe=parts.find(o=>/Shoes_01_CLOTH_01/.test(material(o)?.name));
+ if(!shoe)return;
+ function paint(obj,foot){
+ const geo=obj.geometry,original=obj.material,mat=material(obj),p=geo.attributes.position,uv=geo.attributes.uv;
+ const canvas=document.createElement("canvas");canvas.width=256;canvas.height=640;
+ const c=canvas.getContext("2d"),ink="#26202e",milk="#fffaf6";
+ const fill=(color,x,y,w,h)=>{c.fillStyle=color;c.fillRect(x,y,w,h)};
+ if(foot){
+ let leather=shoes===1?"#372636":"#fff2e5",edge=shoes===1?"#181321":"#745968";
+ fill(socks===1?ink:milk,0,0,256,640);
+ fill(leather,0,0,256,81);
+ fill(leather,0,0,89,137);
+ fill(leather,172,0,84,115);
+ fill(leather,119,0,19,146);
+ fill(edge,0,0,256,39);fill("#bb8b78",0,39,256,3);
+ fill("#edc89e",119,119,19,4)
+ }else{
+ const base=socks===1?ink:milk,hem=mat.name==="stockings"?Math.round(Math.min(.63,geo.boundingBox?.max.y||.585)*1000):384;
+ fill(base,0,0,256,640);
+ if(socks===3)for(let y=hem-42;y>0;y-=64)fill(ink,0,y,256,32);
+ let trim=socks===1?milk:ink;
+ fill(trim,0,hem-16,256,5);fill(trim,0,hem-29,256,4)
+ }
+ const tex=new T.CanvasTexture(canvas);tex.flipY=false;tex.colorSpace=T.SRGBColorSpace;
+ const m=new T.MeshStandardMaterial({map:tex,side:T.DoubleSide,roughness:foot?.42:.94});m.name=mat.name;m.visible=mat.visible;
+ const coords=new Float32Array(p.count*2);
+ for(let i=0;i<p.count;i++){coords[i*2]=.4+p.getZ(i)*3.9;coords[i*2+1]=p.getY(i)/.64}
+ const mapped=new T.BufferAttribute(coords,2);
+ const clone=mat.name==="stockings";
+ const target=clone?geo.clone():geo;
+ target.setAttribute("uv",mapped);obj.geometry=target;obj.material=Array.isArray(original)?[m,...original.slice(1)]:m;
+ undo.push(()=>{obj.material=original;if(clone){obj.geometry=geo;target.dispose()}else if(target.attributes.uv===mapped)target.setAttribute("uv",uv);tex.dispose();m.dispose()})
+ }
+ if(socks)for(const obj of parts)if(/stockings|Shoes_01_CLOTH_02/i.test(material(obj)?.name)){obj.geometry.computeBoundingBox();paint(obj,false)}
+ if(shoes){
+ paint(shoe,true);
+ const shape=new T.SphereGeometry(1,12,8),ribbon=new T.MeshStandardMaterial({color:shoes===1?0xffd6de:0x422737,roughness:.59}),gold=new T.MeshStandardMaterial({color:0xffcc81});
+ for(const side of ["left","right"]){
+ let bone=a.vrm.humanoid.getRawBoneNode(side+"Foot");if(!bone)continue;
+ const bow=new T.Group();bone.add(bow);bow.position.set(0,-.046,.119);
+ for(let dir of [-1,0,1]){
+ const loop=new T.Mesh(shape,dir?ribbon:gold);loop.scale.set(...(dir?[.017,.011,.008]:[.007,.008,.008]));loop.position.x=dir*.017;loop.rotation.z=dir*.23;bow.add(loop)
+ }
+ undo.push(()=>bone.remove(bow))
+ }
+ undo.push(()=>{shape.dispose();ribbon.dispose();gold.dispose()})
+ }
+}
+setInterval(()=>{if(window.Chapel?.debug?.actors?.player)kittyFootRefresh(false)},240);
+function kittyFootBind(){
+ const menu=$("#kittyFoot");if(!menu)return;
+ menu.onclick=ev=>{const b=ev.target.closest("button[data-foot]");if(!b)return;ev.stopPropagation();
+ const key=b.dataset.foot,l=g(),pick=l.kittyFeet||(l.kittyFeet={});
+ pick[key]=+b.dataset.choice;
+ menu.querySelectorAll('button[data-foot="'+key+'"]').forEach(el=>el.setAttribute("aria-pressed",el===b));
+ kittyFootRefresh(true);save();C("heart")
+ }
+}
+
 function kittyGrid(first){
  let current=Zc(),idx=kittySets.findIndex(ids=>ids.includes(current));
  if(idx>=0)kittyGroup=idx;
- return '<div id="kmGrid"><style>#lp.cc:has(#kmGrid) #lpFoot{display:flex;flex-wrap:nowrap;gap:4px;padding:6px}#lp.cc:has(#kmGrid) #lpFoot button{font-size:12px;padding:5px;min-width:0;white-space:normal}#lp.cc:has(#kmGrid) #lpFoot .salB{width:34px;flex:none}#lp.cc:has(#kmGrid) #ccDone{flex:1}#lp:has(#kmGrid) #lpHead{flex-wrap:wrap;gap:4px}#lp:has(#kmGrid) #lpHead h2{flex-basis:100%;margin:0}#lp:has(#kmGrid) #lpHead [data-t]{font-size:12px;padding:6px 8px}#kmGrid .kmTabs{display:flex;gap:4px;margin:8px 0}#kmGrid button{color:inherit;cursor:pointer;border:1px solid #c38ea855;background:#31152b88;border-radius:12px;padding:5px;font:inherit;font-size:12px;line-height:1.3}#kmGrid .kmTabs button{flex:1;padding:8px 2px}#kmGrid button[aria-pressed=true]{background:#92395d;color:white;border-color:#ffacce;box-shadow:inset 0 0 0 1px #ffacce}#kmGrid .kmCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(92px,45%),1fr));gap:7px}#kmGrid img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:8px;margin-bottom:4px}#kmGrid small{display:block;font-size:11px;opacity:.86}#kmGrid p{margin:6px 0;font-size:13px}#kmGrid [role=status]{color:#ffcce1}</style><p>'+(first?'Choose one free first outfit. Only the dress you finish in goes into your closet.':'Try on any dress. Previews come off when you leave. Collect more at the tailor’s Boutique.')+'</p><div class="kmTabs"></div><p role="status"></p><div class="kmCards"></div></div>'
+ return '<div id="kmGrid"><style>#lp.cc:has(#kmGrid) #lpFoot{display:flex;flex-wrap:nowrap;gap:4px;padding:6px}#lp.cc:has(#kmGrid) #lpFoot button{font-size:12px;padding:5px;min-width:0;white-space:normal}#lp.cc:has(#kmGrid) #lpFoot .salB{width:34px;flex:none}#lp.cc:has(#kmGrid) #ccDone{flex:1}#lp:has(#kmGrid) #lpHead{flex-wrap:wrap;gap:4px}#lp:has(#kmGrid) #lpHead h2{flex-basis:100%;margin:0}#lp:has(#kmGrid) #lpHead [data-t]{font-size:12px;padding:6px 8px}#kmGrid .kmTabs{display:flex;gap:4px;margin:8px 0}#kmGrid button{color:inherit;cursor:pointer;border:1px solid #c38ea855;background:#31152b88;border-radius:12px;padding:5px;font:inherit;font-size:12px;line-height:1.3}#kmGrid .kmTabs button{flex:1;padding:8px 2px}#kmGrid button[aria-pressed=true]{background:#92395d;color:white;border-color:#ffacce;box-shadow:inset 0 0 0 1px #ffacce}#kmGrid .kmCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(92px,45%),1fr));gap:7px}#kmGrid img{display:block;width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:8px;margin-bottom:4px}#kmGrid small{display:block;font-size:11px;opacity:.86}#kmGrid p{margin:6px 0;font-size:13px}#kmGrid [role=status]{color:#ffcce1}</style>'+kittyFootMenu()+'<p>'+(first?'Choose one free first outfit. Only the dress you finish in goes into your closet.':'Try on any dress. Previews come off when you leave. Collect more at the tailor’s Boutique.')+'</p><div class="kmTabs"></div><p role="status"></p><div class="kmCards"></div></div>'
 }
 function kittyBind(first){
- const root=$("#kmGrid");if(!root)return;
- const tabs=root.querySelector(".kmTabs"),cards=root.querySelector(".kmCards"),msg=root.querySelector("[role=status]");
+ const root=$("#kmGrid");if(!root)return;kittyFootBind();
+ const tabs=root.querySelector(":scope > .kmTabs"),cards=root.querySelector(".kmCards"),msg=root.querySelector("[role=status]");
  const preview=first?null:(kittyPreview={before:Chapel.dressed("player")?.name,active:"",seq:0});
  function draw(){
  tabs.innerHTML=kittyNames.map((name,i)=>'<button data-group="'+i+'" aria-pressed="'+(kittyGroup===i)+'">'+name+'</button>').join("");
