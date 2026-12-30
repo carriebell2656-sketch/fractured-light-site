@@ -1147,13 +1147,13 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
 </script>
 <script src="pix.js"></script>
 <script>/* MULTIPLAYER ON HER OWN WEBSITE (28 Nov 2026): outside Claude there is no 'room', so the players meet through the Aura Play relay
-   (satan.morningstaraura.org/aura-play, which keeps nothing). The same shape as Claude's room: presence(patch) and onPeers(fn). */
-(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://satan.morningstaraura.org/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, wsUp = false, me = {}, cbs = [], peers = {}, mine = null, ghost = null, wait = 2000;
+   (aura-play.aura-heart.workers.dev/aura-play, which keeps nothing). The same shape as Claude's room: presence(patch) and onPeers(fn). */
+(function () { if (window.claude || window.__mpRoom) return; var URLS = ['wss://aura-play.aura-heart.workers.dev/aura-play/ws', (location.protocol === 'http:' ? 'ws://' : 'wss://') + location.host + '/aura-play/ws'], ui = 0, st = { on: false, via: '', fails: 0 }, ws = null, wsUp = false, me = {}, cbs = [], peers = {}, mine = null, ghost = null, wait = 2000;
   /* (8 Dec: two ways to the meeting place, tried turn about: straight to it, and through this website's own address, for a browser that may only talk to the site it is on) */
   /* (8 Dec, later, her ask: a browser whose network lets NO WebSocket through, like Gemini's cloud browser, still meets everyone. After three failed tries (or twelve seconds with no hello) the page asks the
      same meeting place by plain requests instead: POST .../aura-play/poll about once a second, its own presence going up and everyone else's coming back. Straight first,
      then through this website's own address. The WebSocket is still tried now and then and taken when it works. state().via names the line: direct, site or http.) */
-  var HURLS = ['https://satan.morningstaraura.org/aura-play/poll', '/aura-play/poll'], hi = 0, H = { run: false, id: null, k: '', t: 0, busy: false, again: false, sleep: false, bad: 0, sig: '', moved: 0, news: 0, fast: '' }, v0 = '', hidAt = document.hidden ? Date.now() : 0;
+  var HURLS = ['https://aura-play.aura-heart.workers.dev/aura-play/poll', '/aura-play/poll'], hi = 0, H = { run: false, id: null, k: '', t: 0, busy: false, again: false, sleep: false, bad: 0, sig: '', moved: 0, news: 0, fast: '' }, v0 = '', hidAt = document.hidden ? Date.now() : 0;
   (function () { var a = new Uint8Array(18), i; try { crypto.getRandomValues(a); } catch (e) { for (i = 0; i < a.length; i++) a[i] = Math.floor(Math.random() * 256); } for (i = 0; i < a.length; i++) H.k += ('0' + a[i].toString(16)).slice(-2); })();   /* (this page's own key on the plain-request line: made up here, sent with every request, shown to nobody else. It is the player there, so a request whose answer got lost makes no second one) */
   function keep(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
   try { v0 = localStorage.getItem('flMpVia') || ''; if (v0 === 'site') ui = 1; if (localStorage.getItem('flMpHttp') === '1') hi = 1; } catch (e) { }   /* (the way that worked last time is tried first) */
