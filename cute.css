@@ -126,3 +126,8 @@ body #hint,body #note{z-index:14}   /* the E prompt and the talk box stand over 
 body.golfing #uixDock,body.golfing #qstHud,body.golfing #goals{display:none!important}   /* mini golf: the power bar and its keys stand where the button bar was, and nothing shows through the hole's name */
 #gfHud .gfTop{top:14px}#gfHud .gfMsg{top:104px}#gfHud .gfKeys{bottom:22px;padding:6px 16px;border-radius:999px;background:rgba(36,14,46,.78);color:#fff;opacity:1;font-family:Fredoka,system-ui,sans-serif;font-weight:600}   /* up at the top, so the cup shows from above */
 #lpBody .gfCard tr.tot td{color:#5a2a4a}#lpBody .salEdit,#lpBody .salEdit p{color:#8c3a5e}   /* dark words on their pale rows: the golf card's total, the salon's edit box */
+
+/* the AI panel: its last answer stays in sight, and a talk stands clear of the panel (31 Dec) */
+#aic #aicSay{position:sticky;bottom:-8px;z-index:1;background:#2b1a33}
+@media (min-width:1000px){body:has(#aic:not(.min)) #box{left:calc(50% + 146px);width:min(1000px,calc(100vw - 330px))}}
+@media (min-width:1360px){body:has(#aic:not(.min)) #lspr:not(.cook):not(.hv3d){translate:165px 0}}   /* and so do the people's pictures */
