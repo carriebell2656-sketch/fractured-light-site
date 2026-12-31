@@ -132,3 +132,8 @@ body.golfing #uixDock,body.golfing #qstHud,body.golfing #goals{display:none!impo
 @media (min-width:1000px){body:has(#aic:not(.min)) #box{left:calc(50% + 146px);width:min(1000px,calc(100vw - 330px))}}
 @media (min-width:1360px){body:has(#aic:not(.min)) #lspr:not(.cook):not(.hv3d){translate:165px 0}}   /* and so do the people's pictures */
 #you:not(:empty){width:fit-content;max-width:calc(100% - 52px);padding:2px 12px;margin-left:14px;border-radius:999px;background:rgba(36,14,46,.72)}   /* what she just said, readable over his white stole */
+body.duo #aic,body:has(#hev.on) #aic{top:10px;bottom:auto}body.duo #aic #aicBody,body:has(#hev.on) #aic #aicBody{display:none}   /* in a scene the AI panel folds up into the black bar at the top, off the people and their words */
+#cast .slot span{white-space:normal;overflow-wrap:anywhere;line-height:1.25}   /* the title page's lines wrap, so the end can be read */
+body.room:has(#sqSneak.on) #qstHud{display:none!important}   /* creeping past the brothers: their warning stands alone, not on top of the quest arrow */
+body.bossfight #qstHud{display:none!important}   /* a boss's name bar stands alone, with no quest arrow poking out under it */
+body.bossfight #toast{top:150px!important}   /* and a message during a fight stands under the name bar, not over it */
