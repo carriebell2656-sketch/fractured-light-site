@@ -712,7 +712,8 @@ $('#line').onclick = () => { if (T.t && T.full) T.n = T.full.length - 1; };
 function gauges(dl, dob) {
   $('#gLove i').style.width = clamp(G.love, 0, 100) + '%'; $('#gObs i').style.width = clamp(G.obs, 0, 100) + '%';
   const pop = (txt, col, y) => { const e = document.createElement('div'); e.className = 'pop'; e.textContent = txt; e.style.color = col; e.style.right = '26px'; e.style.top = y + 'px'; document.body.appendChild(e); setTimeout(() => e.remove(), 1500); };
-  if (dl) pop((dl > 0 ? '+' : '') + dl + ' ♥', dl > 0 ? 'var(--pink)' : '#9aa', 70); if (dob) pop((dob > 0 ? '+' : '') + dob + ' ◆', dob > 0 ? 'var(--cyan)' : '#9aa', 104);
+  const sk = $('#evSkip'), dn = sk && sk.getClientRects().length ? 40 : 0;   // (31 Dec: in a scene they stand under its SKIP button)
+  if (dl) pop((dl > 0 ? '+' : '') + dl + ' ♥', dl > 0 ? 'var(--pink)' : '#9aa', 70 + dn); if (dob) pop((dob > 0 ? '+' : '') + dob + ' ◆', dob > 0 ? 'var(--cyan)' : '#9aa', 104 + dn);
 }
 function options(list) { $('#opts').innerHTML = (list || []).slice(0, 3).map(o => `<button class="opt"><span>${esc(o)}</span></button>`).join(''); $$('.opt').forEach(b => b.onclick = () => playerSays(b.textContent)); }
 
