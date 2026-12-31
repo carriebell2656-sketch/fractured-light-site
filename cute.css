@@ -125,3 +125,4 @@ body:has(#karBar) #hint,body:has(#rkGame) #hint,body:has(#rkGame) #goals,body:ha
 body #hint,body #note{z-index:14}   /* the E prompt and the talk box stand over the chat lines, not under them */
 body.golfing #uixDock,body.golfing #qstHud,body.golfing #goals{display:none!important}   /* mini golf: the power bar and its keys stand where the button bar was, and nothing shows through the hole's name */
 #gfHud .gfTop{top:14px}#gfHud .gfMsg{top:104px}   /* up at the top, so the cup shows from above */
+#lpBody .gfCard tr.tot td{color:#5a2a4a}#lpBody .salEdit,#lpBody .salEdit p{color:#8c3a5e}   /* dark words on their pale rows: the golf card's total, the salon's edit box */
