@@ -81,3 +81,33 @@ body.uix #title .mini{background:#fff;color:var(--plum);border:2.5px solid var(-
 body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
 /* (31 Dec) the black film bars in scenes go edge to edge (they had picked up the love gauge's round pink frame) */
 #fCut .bar,#hev .bar{border-width:0;border-radius:0;box-shadow:none}
+
+/* ---------- narrow windows and phones (31 Dec) ----------
+   Before: the characters' pictures were switched off here, and the panels sat on top of each other. */
+#pc .lines{max-height:calc(100vh - 340px);overflow:hidden;justify-content:flex-end}   /* a long chat stays below the clock and the quest line */
+@media (max-width:1180px){#aic{bottom:78px;max-height:calc(100vh - 306px)}}   /* the AI controls stand above the dock, not on it */
+@media (max-width:760px){
+  /* the title card */
+  .slot{flex-wrap:wrap;row-gap:6px}
+  .slot span{white-space:normal;flex:1 1 55%}
+  .slot b{width:62px}
+  /* a talk: the picture stands behind, the words sit in the lower half */
+  html body #lspr:not(.cook){left:0!important;width:100vw;max-width:100vw;height:64vh!important;bottom:26vh;clip-path:none!important;z-index:41}
+  html body.hev #lspr:not(.cook){z-index:43;height:58vh!important;bottom:30vh}
+  html body #lp.vn{align-items:flex-end;background:linear-gradient(rgba(7,4,13,.05),rgba(7,4,13,.6))}
+  html body #lp.vn #lpBox{max-height:54vh;margin-bottom:16px}
+  /* the panels round the screen, one under the other */
+  html body #hud{gap:8px;padding:12px 12px 0}
+  html body #place{max-width:36vw;padding:5px 11px 6px;font-size:11.5px}
+  html body #gauges{width:auto;flex:1 1 0;min-width:0}
+  html body.uix #uixInfo{left:12px;top:74px;max-width:calc(100vw - 24px)}
+  html body.uix #uixInfo .chip,html body.uix #uixInfo button{font-size:11.5px;padding:6px 7px 7px}
+  html body #sanity{top:140px}
+  html body #stam,html body #owbar{top:calc(140px + var(--sw)*.33 + 3px)}
+  html body #helper{top:calc(140px + var(--sw)*.33 + 34px);max-width:52vw}
+  html body #mmap{top:calc(140px + min(30vw,290px)*.33 + 34px)!important}
+  html body #qstHud{left:auto!important;right:12px;top:140px!important;transform:none!important;max-width:58vw!important}
+  html body #goals{right:12px;top:222px;width:min(52vw,268px)}
+  html body #pc{left:12px;width:calc(100vw - 24px)}
+  html body #pc .lines{max-height:32vh}
+}
