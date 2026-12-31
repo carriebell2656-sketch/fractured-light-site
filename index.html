@@ -517,8 +517,8 @@ async function wear(role, slug) {   // put someone into one of their outfits (no
 }
 async function castLine() {   // what is kept, said on the title; and a plain word if the browser has let files go
   const ks = new Set(await keptKeys()), names = castNames(), n = [...ks].filter(k => typeof k === 'string' && k.slice(0, 4) === 'vrm:').length, f = [...ks].filter(k => typeof k === 'string' && k.slice(0, 4) === 'fit:').length;
-  const gone = Object.keys(names).filter(k => !ks.has(k));
-  $('#sAll span').textContent = n || f ? 'safe in this browser: ' + n + (n === 1 ? ' character' : ' characters') + (f ? ' and ' + f + (f === 1 ? ' outfit' : ' outfits') : '') + ' ♡' : 'pick all your .vrm files in one go'; $('#sAll').classList.toggle('ok', n > 0);
+  const gone = Object.keys(names).filter(k => !ks.has(k)), nosp = [...MEMF.keys()].some(k => /^(vrm|fit):/.test(k));
+  $('#sAll span').textContent = n || f ? (nosp ? 'ready to play: ' : 'safe in this browser: ') + n + (n === 1 ? ' character' : ' characters') + (f ? ' and ' + f + (f === 1 ? ' outfit' : ' outfits') : '') + (nosp ? ' · no room to keep them here, so they load again next time' : ' ♡') : 'pick all your .vrm files in one go'; $('#sAll').classList.toggle('ok', n > 0);
   lostNote = gone.length ? 'This browser has let go of ' + (gone.length === 1 ? 'a 3D file' : gone.length + ' of your 3D files') + ' (' + gone.map(k => names[k]).slice(0, 8).join(', ') + '). Press “add my characters” and pick them all again in one go.' : ''; ready();
 }
 /* her own dome for the Void: a stage she bought (a .glb file). It is kept in this browser like her characters and goes nowhere else. */
