@@ -233,6 +233,7 @@ async function apiAsk(prompt, o) {
 }
 const apiOut = e => { const c = String((e && e.code) || '') + ' ' + String((e && e.message) || ''); return !/not_granted|cancel/i.test(c) && /rate|limit|quota|usage|exhaust|credit|overload|unavailable|capacity/i.test(c); };
 async function capSample() {
+  if (!window.claude) return null;   // (31 Dec: her own website has no Claude to ask and no way to the key extension: his built-in lines, with no note about it)
   const real = await cap0('sample'), use = (G && G.set && G.set.apikey) || 'off'; if (use !== 'backup' && use !== 'always') return real;
   const via = async (prompt, o) => { const t = await apiAsk(prompt, o); if (o && o.onText) { try { o.onText({ text: t }); } catch (_) { } } return { text: t }; }; via.limits = async () => ({ images: await apiImg() });
   if (use === 'always' || !real || Date.now() < APIK.down) return via;   // (her plan ran out a little while ago: straight to her key for a quarter of an hour)
@@ -888,12 +889,12 @@ gl.onpointerdown = e => { if (mode === 'room' && !tab) { drag = { x: e.clientX, 
 gl.onpointermove = e => { if (drag) { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); if (drag.moved > 5 && ok3d) Chapel.look(dx, dy); } else gl.style.cursor = mode === 'room' && ok3d ? (Chapel.where() === 'church' && Chapel.graceAt() === 'altar' && Chapel.pick(e.clientX, e.clientY) ? 'pointer' : 'grab') : ''; };
 gl.onpointerup = gl.onpointercancel = e => { const d = drag; drag = null; if (d && d.moved <= 5 && e.type === 'pointerup' && mode === 'room' && ok3d && !busy && Chapel.where() === 'church' && Chapel.graceAt() === 'altar' && Chapel.pick(e.clientX, e.clientY)) enterTalk(false); };   // a plain click on him still talks to him
 setInterval(() => {   // what the screen says about where she is and what is in reach
-  if (!ok3d) return; const on = mode === 'room', n = on && !tab ? Chapel.near() : null, h = $('#hint');
+  if (!ok3d) return; const on = mode === 'room', n = on && !tab && !$('#lp')?.classList.contains('on') ? Chapel.near() : null, h = $('#hint');
   const lt = n && window.Life ? Life.hint(n) : '';
   const t = $('#note').classList.contains('show') ? '' : lt ? 'E · ' + lt : n === 'grace' ? 'E · TALK TO ' + (G.sheet.name.split(' ')[0] || 'HIM').toUpperCase() : n && LOOK[n] ? 'E · ' + LOOK[n][0] : '';
   if (h.dataset.t !== t) { h.dataset.t = t; h.querySelector('span').textContent = t; h.classList.toggle('show', !!t); }
   if (on && !tab && !busy && !G.seen && Chapel.where() === 'church' && !(window.Life && Life.busy())) firstVisit();
-  const w = on ? Chapel.where() : (ok3d && Chapel.graceAt && Chapel.graceAt() === 'graves' && (mode === 'talk' || mode === 'call') ? 'graves' : 'church'), pl = $('#place'); if (pl.dataset.w !== w) { pl.dataset.w = w; const p = PLACE[w] || (ok3d && Chapel.areaLabel && Chapel.areaLabel()) || PLACE.church; pl.querySelector('span').innerHTML = esc(p[0]) + '<small>' + esc(p[1]) + '</small>'; }
+  const w = on ? Chapel.where() : (ok3d && Chapel.graceAt && Chapel.graceAt() === 'graves' && (mode === 'talk' || mode === 'call') ? 'graves' : 'church'), pl = $('#place'), hr = w === 'church' && on && G.life && G.life.t != null ? G.life.t / 60 % 24 : 0, part = hr >= 5.6 && hr < 12 ? 'MORNING' : hr >= 12 && hr < 17.4 ? 'AFTERNOON' : hr >= 17.4 && hr < 20 ? 'EVENING' : ''; /* (the chapel's line follows the clock) */ if (pl.dataset.w !== w + part) { pl.dataset.w = w + part; const p = (part && [PLACE.church[0], part]) || PLACE[w] || (ok3d && Chapel.areaLabel && Chapel.areaLabel()) || PLACE.church; pl.querySelector('span').innerHTML = esc(p[0]) + '<small>' + esc(p[1]) + '</small>'; }
 }, 140);
 setInterval(() => { if (ok3d && mode === 'room') { const a = Chapel.at(); if (!G.at || a.x !== G.at.x || a.z !== G.at.z || a.yaw !== G.at.yaw) { G.at = a; save(); } } }, 3000);   // where she stands is remembered
 
