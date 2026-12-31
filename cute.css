@@ -136,3 +136,4 @@ body.duo #aic,body:has(#hev.on) #aic{top:10px;bottom:auto}body.duo #aic #aicBody
 #cast .slot span{white-space:normal;overflow-wrap:anywhere;line-height:1.25}   /* the title page's lines wrap, so the end can be read */
 body.room:has(#sqSneak.on) #qstHud{display:none!important}   /* creeping past the brothers: their warning stands alone, not on top of the quest arrow */
 body.bossfight #qstHud{display:none!important}   /* a boss's name bar stands alone, with no quest arrow poking out under it */
+body.bossfight #toast{top:150px!important}   /* and a message during a fight stands under the name bar, not over it */
