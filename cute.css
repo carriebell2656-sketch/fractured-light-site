@@ -130,3 +130,4 @@ body.golfing #uixDock,body.golfing #qstHud,body.golfing #goals{display:none!impo
 /* the AI panel: its last answer stays in sight, and a talk stands clear of the panel (31 Dec) */
 #aic #aicSay{position:sticky;bottom:-8px;z-index:1;background:#2b1a33}
 @media (min-width:1000px){body:has(#aic:not(.min)) #box{left:calc(50% + 146px);width:min(1000px,calc(100vw - 330px))}}
+@media (min-width:1360px){body:has(#aic:not(.min)) #lspr:not(.cook):not(.hv3d){translate:165px 0}}   /* and so do the people's pictures */
