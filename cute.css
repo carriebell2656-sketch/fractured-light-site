@@ -75,3 +75,9 @@ body.drop #title{outline:0}body.drop #cast{box-shadow:0 7px 0 var(--plum),0 0 0 
 #send{font-family:var(--cute);font-weight:700;letter-spacing:.5px;background:var(--hot);border:2.5px solid var(--plum);border-radius:999px;box-shadow:0 4px 0 var(--plum)}#send:hover{background:#ff7db6;color:#fff}
 #giftBtn{background:#fff;border:2.5px solid var(--plum);border-radius:999px;box-shadow:0 4px 0 var(--plum)}#giftBtn:hover{background:var(--blush)}
 .sayrow2 input{background:#fff;color:var(--plum);border:2.5px solid var(--plum);border-radius:999px;padding:8px 16px}.sayrow2 input::placeholder{color:#b08a9c}
+
+/* (31 Dec) the small buttons on the pink title page: dark words again (the dark look made them pale pink on pale pink) */
+body.uix #title .mini{background:#fff;color:var(--plum);border:2.5px solid var(--plum);box-shadow:0 3px 0 var(--plum)}
+body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
+/* (31 Dec) the black film bars in scenes go edge to edge (they had picked up the love gauge's round pink frame) */
+#fCut .bar,#hev .bar{border-width:0;border-radius:0;box-shadow:none}
