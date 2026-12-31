@@ -84,6 +84,7 @@ body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
 
 /* ---------- narrow windows and phones (31 Dec) ----------
    Before: the characters' pictures were switched off here, and the panels sat on top of each other. */
+#lpHead,#lpFoot{flex:none}   /* a second row of buttons stays inside the window (the salon's DONE hung out below it) */
 #pc .lines{max-height:calc(100vh - 340px);overflow:hidden;justify-content:flex-end}   /* a long chat stays below the clock and the quest line */
 @media (max-width:1180px){#aic{bottom:78px;max-height:calc(100vh - 306px)}}   /* the AI controls stand above the dock, not on it */
 @media (max-width:760px){
@@ -109,6 +110,7 @@ body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
   html body.uix #uixInfo .chip,html body.uix #uixInfo button{font-size:11.5px;padding:6px 7px 7px}
   html body #sanity{top:140px}
   html body #stam,html body #owbar{top:calc(140px + var(--sw)*.33 + 3px)}
+  html body #stam span{left:6px;right:6px;font-size:9.5px;letter-spacing:.2px;white-space:nowrap}
   html body #helper{top:calc(140px + var(--sw)*.33 + 34px);max-width:52vw}
   html body #mmap{top:calc(140px + min(30vw,290px)*.33 + 34px)!important}
   html body #qstHud{left:auto!important;right:12px;top:140px!important;transform:none!important;max-width:58vw!important}
