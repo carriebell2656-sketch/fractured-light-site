@@ -131,3 +131,4 @@ body.golfing #uixDock,body.golfing #qstHud,body.golfing #goals{display:none!impo
 #aic #aicSay{position:sticky;bottom:-8px;z-index:1;background:#2b1a33}
 @media (min-width:1000px){body:has(#aic:not(.min)) #box{left:calc(50% + 146px);width:min(1000px,calc(100vw - 330px))}}
 @media (min-width:1360px){body:has(#aic:not(.min)) #lspr:not(.cook):not(.hv3d){translate:165px 0}}   /* and so do the people's pictures */
+#you:not(:empty){width:fit-content;max-width:calc(100% - 52px);padding:2px 12px;margin-left:14px;border-radius:999px;background:rgba(36,14,46,.72)}   /* what she just said, readable over his white stole */
