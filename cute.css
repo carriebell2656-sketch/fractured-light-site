@@ -122,4 +122,4 @@ body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
 @media (min-width:900px){body:has(#aic:not(.min)) #lp:not(.vn):not(.dress){padding-left:300px}body:has(#aic:not(.min)) #lp:not(.vn):not(.dress) #lpBox{width:min(920px,calc(100vw - 330px))}}   /* the game's windows open beside the AI controls, not under them */
 @media (min-width:1000px){body #rkGame{left:auto;right:24px;transform:none}}   /* DISCO STAR: the falling notes stand at the right, so she can be seen dancing */
 body:has(#karBar) #hint,body:has(#rkGame) #hint,body:has(#rkGame) #goals,body:has(#rkGame) #qstHud{display:none!important}   /* nothing under the notes while a song plays */
-body #hint{z-index:14}   /* the E prompt stands over the chat lines, not under them */
+body #hint,body #note{z-index:14}   /* the E prompt and the talk box stand over the chat lines, not under them */
