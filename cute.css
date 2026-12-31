@@ -135,3 +135,4 @@ body.golfing #uixDock,body.golfing #qstHud,body.golfing #goals{display:none!impo
 body.duo #aic,body:has(#hev.on) #aic{top:10px;bottom:auto}body.duo #aic #aicBody,body:has(#hev.on) #aic #aicBody{display:none}   /* in a scene the AI panel folds up into the black bar at the top, off the people and their words */
 #cast .slot span{white-space:normal;overflow-wrap:anywhere;line-height:1.25}   /* the title page's lines wrap, so the end can be read */
 body.room:has(#sqSneak.on) #qstHud{display:none!important}   /* creeping past the brothers: their warning stands alone, not on top of the quest arrow */
+body.bossfight #qstHud{display:none!important}   /* a boss's name bar stands alone, with no quest arrow poking out under it */
