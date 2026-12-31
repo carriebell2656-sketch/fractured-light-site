@@ -87,6 +87,11 @@ body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
 #pc .lines{max-height:calc(100vh - 340px);overflow:hidden;justify-content:flex-end}   /* a long chat stays below the clock and the quest line */
 @media (max-width:1180px){#aic{bottom:78px;max-height:calc(100vh - 306px)}}   /* the AI controls stand above the dock, not on it */
 @media (max-width:760px){
+  /* the title page: full width, and it scrolls when the window is short */
+  #title{overflow:hidden auto}
+  #tcard{position:relative;width:auto;min-height:100%;box-sizing:border-box;overflow:hidden;padding:24px 20px}
+  #tcard::after{display:none}
+  #doily{right:12px;top:12px;width:min(27vw,150px)}
   /* the title card */
   .slot{flex-wrap:wrap;row-gap:6px}
   .slot span{white-space:normal;flex:1 1 55%}
