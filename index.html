@@ -966,7 +966,7 @@ async function startCall() {
   setMode('call'); $('#cName').textContent = G.sheet.name.toUpperCase(); $('#cYou').textContent = ''; $('#cHim').textContent = ''; $('#cTime').textContent = '00:00'; $('#cLook').textContent = G.set.look3d ? 'SHOW HIS SPRITE' : 'SHOW HIS 3D FACE';
   const t0 = Date.now(); C.tick = setInterval(() => { const n = Math.floor((Date.now() - t0) / 1000); $('#cTime').textContent = String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0'); }, 500);
   cset('ringing'); gauges(); selfFrame(); showMood('smile', true); ring(); if (C.d && C.d.prepare) C.d.prepare();   // (Mic for Aura wakes up while it rings)
-  if (!C.tts) cap('tts').then(() => { if (C.id === id && !C.tts && mode === 'call') toast('This window cannot play his voice, so his words are shown instead. The main window of the Claude desktop app can, and so can Chrome.', 8000); });
+  if (!C.tts) cap('tts').then(() => { if (C.id === id && !C.tts && mode === 'call') toast(window.claude ? 'This window cannot play his voice, so his words are shown instead. The main window of the Claude desktop app can, and so can Chrome.' : 'On the website his words are shown instead of spoken.', 8000); });
   await pause(1500); if (C.id !== id || mode !== 'call') return; if (ok3d) Chapel.wave(2.4);
   const hi = G.obs > 60 ? 'You called. I knew you would, little lamb. Let me see your face.' : G.love > 50 ? 'There you are. I was hoping to hear your voice tonight.' : 'A call, at this hour? Let me look at you, little lamb.';
   G.log.push({ who: 'him', text: hi, mood: 'smile' }); G.seen = true; save(); voiceLine(hi);
