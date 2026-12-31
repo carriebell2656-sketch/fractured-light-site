@@ -1057,12 +1057,12 @@ async function castPlan(only) {   // which of her characters this browser still 
 /* one file off the shelf: counted as its bytes come (the loading bar moves on a slow line too), and dropped after ten minutes of silence, so that it can be asked for again
    (a stalled download never ends by itself: a cloud browser that was put to sleep, a line that dropped; ten minutes, because some lines hand a file over whole, minutes after it was asked for) */
 async function castGet(url, onPart, expect, ctl) {
-  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; if (ctl) ctl.stop = () => { try { if (ac) ac.abort(); } catch (_) { } }; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 600000); };
+  const ac = typeof AbortController === 'function' ? new AbortController() : null; let timer = 0; if (ctl) ctl.stop = () => { try { if (ac) ac.abort(); } catch (_) { } }; let got = 0; const arm = () => { clearTimeout(timer); timer = setTimeout(() => { timer = setTimeout(() => { try { if (ac) ac.abort(); } catch (_) { } }, 3000); }, got ? 40000 : 180000); };   // (a file that began and then went silent is let go after 40 seconds and asked for again; one that has not begun gets three minutes; the 3 seconds more are for a page that was busy building)
   arm();
   try { const r = await fetch(url, ac ? { signal: ac.signal } : undefined); if (!r.ok) throw new Error('http ' + r.status);
     const len = expect || +r.headers.get('content-length') || 0, rd = r.body && r.body.getReader ? r.body.getReader() : null;
     if (!rd) { const u = new Uint8Array(await r.arrayBuffer()); CASTNET.at = performance.now(); CASTNET.bytes += u.length; return u; }
-    const chunks = []; let got = 0;
+    const chunks = [];
     for (;;) { arm(); const q = await rd.read(); if (q.done) break; chunks.push(q.value); got += q.value.length; if (ctl) ctl.got = true; CASTNET.at = performance.now(); CASTNET.bytes += q.value.length; if (onPart) onPart(len ? Math.min(0.97, got / len) : 0); }
     const u = new Uint8Array(got); let o = 0; for (const c of chunks) { u.set(c, o); o += c.length; } return u;
   } finally { clearTimeout(timer); }
