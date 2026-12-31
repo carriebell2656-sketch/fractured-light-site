@@ -461,9 +461,11 @@ async function apiStatus() {
 
 /* files kept in this browser: the 3D characters and the sprites */
 let dbp = null; const idb = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('fractured-light', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
-const tx = async (m, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('files', m), q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
-const keep = (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => toast('This browser would not keep that file, so you may need to add it again next time.'));
-const kept = k => tx('readonly', s => s.get(k)).catch(() => null), forget = k => tx('readwrite', s => s.delete(k)).catch(() => { });
+const tx = async (m, fn) => { const db = await idb(); return new Promise((res, rej) => { const t = db.transaction('files', m), q = fn(t.objectStore('files')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('aborted')); }); };   // (a full disk aborts the write and says no error: without onabort the loading waited for ever)
+/* where the browser has no room (a full disk, some private windows) a file is held in memory for this visit instead, so nobody is missing; said once */
+const MEMF = new Map(); let memSaid = false;
+const keep = (k, v) => tx('readwrite', s => s.put(v, k)).then(r => { MEMF.delete(k); return r; }, () => { MEMF.set(k, v); if (!memSaid) { memSaid = true; toast('This browser has no room to keep the characters, so they will be loaded again on your next visit. Freeing some space on this device fixes that.', 8000); } });
+const kept = k => MEMF.has(k) ? Promise.resolve(MEMF.get(k)) : tx('readonly', s => s.get(k)).catch(() => null), forget = k => (MEMF.delete(k), 0) || tx('readwrite', s => s.delete(k)).catch(() => { });
 
 /* the 3D characters */
 const ok3d = !!(window.Chapel && Chapel.start($('#gl'), { canvas: !!(G.set && G.set.gfx === 'canvas') }));   // (Canvas in Settings: the canvas painter, which needs no WebGL; it also takes over by itself where there is no WebGL)
@@ -507,7 +509,7 @@ const slugOf = t => String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').re
 const castNames = () => { try { return JSON.parse(localStorage.getItem('fl-cast') || '{}') || {}; } catch (_) { return {}; } };
 const castNote = (k, name) => { try { const c = castNames(); if (name) c[k] = name; else delete c[k]; localStorage.setItem('fl-cast', JSON.stringify(c)); } catch (_) { } };   // (a short list of what was kept, so she can be told if the browser lets the files go)
 const holdOn = () => { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { }); } catch (_) { } };   // ask the browser not to clear what is kept here
-const keptKeys = async () => (await tx('readonly', st => st.getAllKeys()).catch(() => [])) || [];
+const keptKeys = async () => [...new Set([...((await tx('readonly', st => st.getAllKeys()).catch(() => [])) || []), ...MEMF.keys()])];
 async function fitList() { return (await keptKeys()).filter(k => typeof k === 'string' && k.slice(0, 4) === 'fit:').map(k => { const p = k.split(':'); return { key: k, role: p[1], slug: p[2], label: (p[2] || '').replace(/-/g, ' ') }; }); }
 async function wear(role, slug) {   // put someone into one of their outfits (no outfit named: their everyday look)
   const f = await kept(slug ? 'fit:' + role + ':' + slug : 'vrm:' + role); if (!f || !f.blob || !ok3d) return false;
@@ -1113,7 +1115,7 @@ async function castIn(only, each) {
 
 /* start: bring back what this browser kept */
 async function sprStart() {   // which emotes have a file of her own here; then the two he opens with are made ready
-  const keys = await tx('readonly', st => st.getAllKeys()).catch(() => []); for (const k of keys || []) if (typeof k === 'string' && k.slice(0, 4) === 'spr:') HAS.add(k.slice(4));
+  const keys = await keptKeys(); for (const k of keys || []) if (typeof k === 'string' && k.slice(0, 4) === 'spr:') HAS.add(k.slice(4));
   await loadSprite('smile'); loadSprite('neutral'); setTimeout(warm, 2500);
 }
 (async () => {
