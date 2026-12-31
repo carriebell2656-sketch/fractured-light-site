@@ -118,3 +118,4 @@ body.uix #title .mini:hover{background:var(--blush);color:var(--plum)}
   html body #pc{left:12px;width:calc(100vw - 24px)}
   html body #pc .lines{max-height:32vh}
 }
+@media (min-width:761px){body:has(#aic:not(.min)) #pc{left:300px;width:min(330px,24vw)}}   /* the chat lines stand beside the AI controls, not under them */
