@@ -137,3 +137,4 @@ body.duo #aic,body:has(#hev.on) #aic{top:10px;bottom:auto}body.duo #aic #aicBody
 body.room:has(#sqSneak.on) #qstHud{display:none!important}   /* creeping past the brothers: their warning stands alone, not on top of the quest arrow */
 body.bossfight #qstHud{display:none!important}   /* a boss's name bar stands alone, with no quest arrow poking out under it */
 body.bossfight #toast{top:150px!important}   /* and a message during a fight stands under the name bar, not over it */
+@media (min-width:1000px){body:has(#aic:not(.min)) #note{left:calc(50% + 146px);width:min(760px,calc(100vw - 330px))}body:has(#aic:not(.min)) #fTip{margin-left:146px}body:has(#aic:not(.min)) #helper{margin-left:288px}}   /* message boxes and the helper stand beside the AI controls too */
