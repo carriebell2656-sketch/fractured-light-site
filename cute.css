@@ -140,3 +140,5 @@ body.bossfight #toast{top:150px!important}   /* and a message during a fight sta
 @media (min-width:1000px){body:has(#aic:not(.min)) #note{left:calc(50% + 146px);width:min(760px,calc(100vw - 330px))}body:has(#aic:not(.min)) #fTip{margin-left:146px}body:has(#aic:not(.min)) #helper{margin-left:288px}}   /* message boxes and the helper stand beside the AI controls too */
 body.room.armed #aic{bottom:78px;max-height:calc(100vh - 306px)}   /* where the spells push the menu bar to the left, the AI controls stand above it, so MAP and ONLINE can be pressed */
 @media (min-width:1000px){body.play:not(.bossfight):not(:has(#lp.on)) #toast{top:108px;max-width:min(700px,calc(100vw - 580px))}}   /* small messages stand under the LOVE and OBSESSION bars, not on them */
+@media (min-width:761px){body #pc{bottom:130px}}   /* the chat lines stand above the E prompt, not behind it */
+@media (min-width:900px){#lp.nopic{align-items:flex-end}#lp.nopic #lpBox{max-height:54vh;margin-bottom:96px}}   /* somebody with no picture of their own: the words stand low, so they can be seen over them */
