@@ -142,4 +142,5 @@ body.room.armed #aic{bottom:78px;max-height:calc(100vh - 306px)}   /* where the 
 @media (min-width:1000px){body.play:not(.bossfight):not(:has(#lp.on)) #toast{top:108px;max-width:min(700px,calc(100vw - 580px))}}   /* small messages stand under the LOVE and OBSESSION bars, not on them */
 @media (min-width:761px){body #pc{bottom:130px}}   /* the chat lines stand above the E prompt, not behind it */
 @media (min-width:900px){#lp.nopic{align-items:flex-end}#lp.nopic #lpBox{max-height:54vh;margin-bottom:96px}}   /* somebody with no picture of their own: the words stand low, so they can be seen over them */
-@media (min-width:761px){body:has(#helper.on) #mmap,body:has(#helper.on) #mmBtn{top:288px}body:has(#helper.on:not(.small)) #mmap{top:348px}}   /* the helper's button no longer covers the top of the little map */
+body.uix #lp.dress{background:none}   /* wardrobe, salon and mirror: the picture of her stays as bright as the room */
+body:has(#lp.on) #fTip{visibility:hidden}   /* the fairy's words never lie over somebody's talk window */
