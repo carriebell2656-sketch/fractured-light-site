@@ -138,3 +138,4 @@ body.room:has(#sqSneak.on) #qstHud{display:none!important}   /* creeping past th
 body.bossfight #qstHud{display:none!important}   /* a boss's name bar stands alone, with no quest arrow poking out under it */
 body.bossfight #toast{top:150px!important}   /* and a message during a fight stands under the name bar, not over it */
 @media (min-width:1000px){body:has(#aic:not(.min)) #note{left:calc(50% + 146px);width:min(760px,calc(100vw - 330px))}body:has(#aic:not(.min)) #fTip{margin-left:146px}body:has(#aic:not(.min)) #helper{margin-left:288px}}   /* message boxes and the helper stand beside the AI controls too */
+body.room.armed #aic{bottom:78px;max-height:calc(100vh - 306px)}   /* where the spells push the menu bar to the left, the AI controls stand above it, so MAP and ONLINE can be pressed */
