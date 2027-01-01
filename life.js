@@ -2936,7 +2936,7 @@ const flTeam = (() => {
   const [x,z]=a?a.at():Chapel.backAt.woods;
   return [x+d[1],z+d[2]];
  };
- let key="",area="",leader="",bossLead="",bossJoined="",peers=[],seq=0,serial=0,shots=[],falls=[],boxes=[],lastCast=null,remote=false;
+ let key="",area="",leader="",bossLead="",bossJoined="",peers=[],seq=0,serial=0,shots=[],falls=[],owed=[],boxes=[],lastCast=null,remote=false;
  const isLive=()=>Ym()&&VN()&&b6().on&&mode!=="title"&&mode!=="intro";
  const voice=window.FLRoomVoice?.create({
   room:()=>B.rt,online:()=>isLive()&&b6().via!=="http",muted:id=>!!B.mute[id],
@@ -2967,36 +2967,45 @@ const flTeam = (() => {
   gem.position.y=.78;group.add(gem);
   group.position.set(x,.04,z);group.scale.setScalar(boss?1.55:1);
   Chapel.debug.scene.add(group);
-  boxes.push({x,z,boss,group,gem,t:0});
+  boxes.push({x,z,boss,group,gem,t:0,zone:v.zone});
   if(boxes.length>24)dispose(boxes.shift());
   toast(boss?"Giant Cat treasure! Walk over your gold crate.":"Co-op loot! Walk over your pink crate.",3000);
  }
  function collect(dt,at){
   boxes=boxes.filter(b=>{
+   if(b.zone!==v.zone){dispose(b);return false}
    b.t+=dt;
    b.gem.rotation.y+=dt*2.8;b.gem.position.y=.82+.09*Math.sin(3*b.t);
    if(b.t>90){dispose(b);return false}
-   if(b.t<.6||distance(at,b)>1.85)return true;
+   if(b.t<1.5||distance(at,b)>1.85)return true; // (long enough to be seen, for somebody already standing on it)
    dispose(b);
    const dust=b.boss?3:1,money=b.boss?25:5;
    We("stardust",dust);xt(money);save();
    Yb(b.x,b.z,.5,.55);D("+"+dust+" STARDUST  +"+money+" COINS","stardust");
+   toast(b.boss?"You opened your gold crate.":"You opened your pink crate.",2600);
    return false;
   });
  }
- function clear(){
-  boxes.forEach(dispose);boxes=[];
+ // Crates lie where they fell until this player leaves the woods: a dropped
+ // line, a talk, a fade or another room must not take them away.
+ function clear(){boxes.forEach(dispose);boxes=[];owed=[];reset()}
+ function reset(){
+  if(!v.woods&&boxes.length){boxes.forEach(dispose);boxes=[]}
   key=area=leader=bossLead=bossJoined="";peers=[];shots=[];falls=[];lastCast=null;
   for(const m of v.mons)delete m.teamGoal;
   if(v.boss)delete v.boss.teamGoal;
  }
+ // Somebody who fought here a moment ago still counts while in a talk or a call.
+ const mate=m=>Dl().some(s=>!s.gone&&s.teamAt&&Date.now()-s.teamAt<20000&&distance(m,s.p)<32);
  function announce(m,boss=false){
-  if(!key||remote||(!boss&&!normal(m))||!peers.length)return;
+  // (just back from a talk, before the team has taken this player in again)
+  if(!key&&!remote&&!boss&&normal(m)&&!m.def?.huff&&isLive()&&mate(m)&&distance(m,Chapel.at())<32)drop(m.x,m.z,false);
+  if(!key||remote||(!boss&&!normal(m))||!peers.length&&(boss||!mate(m)))return;
   const id=boss?-1:m.i;
   if((boss?!catLeader():!isLeader())||falls.some(f=>f.data[0]===id&&f.data[1]===stamp(m)))return;
   falls.push({data:[id,stamp(m)],until:Date.now()+5500});
   falls=falls.slice(-14);
-  if(!m.def?.huff&&distance(m,Chapel.at())<32&&peers.some(p=>(!boss||p.q.b)&&distance(m,p.p)<32))drop(m.x,m.z,boss);
+  if(!m.def?.huff&&distance(m,Chapel.at())<32&&(boss?peers.some(p=>p.q.b&&distance(m,p.p)<32):mate(m)))drop(m.x,m.z,boss);
  }
  // One complete roster fits in a small presence packet, including at night.
  // Each 11-byte row stores the map spawn, offsets, facing, HP, max HP,
@@ -3157,24 +3166,49 @@ const flTeam = (() => {
    if(boss?bossLead!==p.q.k||!catLive():leader!==p.q.k)continue;
    const m=boss?v.boss:v.mons.find(a=>normal(a)&&a.i===i&&live(a));
    if(!m||m.teamSpawn!==id||!m.teamGoal)continue;
-   if(distance(Chapel.at(),m)>=32){if(!boss)removeMob(m);continue}
+   beaten(m,boss);
+  }
+ }
+ function beaten(m,boss){
+   if(distance(Chapel.at(),m)>=32){if(!boss)removeMob(m);return}
    remote=true;
    try{
     m.hp=0;
     if(boss)b8();else Ml(m);
     if(!m.def?.huff)drop(m.x,m.z,boss);
    }finally{remote=false}
+ }
+ // In a talk, in a call or with the page out of sight this player is out
+ // of the team. What falls meanwhile is written down and paid on coming back.
+ function missed(now){
+  for(const s of Dl()){
+   const q=s.raw?.co;
+   if(s.gone||!tag(q?.k)||q.z!==v.zone||!Array.isArray(q.d))continue;
+   for(const d of q.d.slice(-14))if(Array.isArray(d)&&d.length===2&&d.every(Number.isInteger)&&!owed.some(o=>o[0]===d[0]&&o[1]===d[1]))owed.push([d[0],d[1],now+120000]);
   }
+  owed=owed.slice(-20);
+ }
+ function pay(now){
+  for(const [i,id,until] of owed){
+   const boss=i===-1;
+   if(until<now||boss&&!catLive())continue;
+   const m=boss?v.boss:v.mons.find(a=>normal(a)&&a.i===i&&live(a));
+   if(m&&m.teamSpawn===id)beaten(m,boss);
+  }
+  owed=[];
  }
  function sync(){
   const now=Date.now(),here=B.rt+"/"+v.zone;
-  if(area&&here!==area)clear();
-  if(!inBattle()||!isLive()){
-   if(!v.woods||!isLive())clear();
-   else {key=leader=bossLead=bossJoined="";peers=[];shots=[];falls=[]}
+  if(area&&here!==area){reset();owed=[]}
+  // (the last news of a kill or a hit still goes out when a talk starts right after it)
+  const last=key&&v.woods&&v.ready&&[...falls,...shots].some(x=>x.until-now>2800);
+  if(!inBattle()&&!last||!isLive()){
+   if(!v.woods||!isLive())reset();
+   else {missed(now);key=leader=bossLead=bossJoined="";peers=[];shots=[];falls=[]}
    return null;
   }
   if(!key){area=here;key=fresh()}
+  if(owed.length&&inBattle())pay(now);
   const list=[];
   for(const source of Dl()){
    const q=source.raw?.co;
@@ -3245,11 +3279,11 @@ const flTeam = (() => {
  }
  function output(){
   let co=null,vc=null;
-  try{co=sync()}catch(e){clear();console.warn("Encounter sync",e)}
+  try{co=sync()}catch(e){reset();console.warn("Encounter sync",e)}
   try{vc=voice?.sync()||null}catch(e){voice?.leave();console.warn("Voice sync",e)}
   return {co,vc,fx:effects()};
  }
- function close(){voice?.leave();clear()}
+ function close(){voice?.leave();reset()}
  function panel(){
   if(!Ym())return "";
   return '<div class="olRow olIn"><div><b>🎙 VOICE CHAT</b><br><small id="flVoiceNote">Microphone off</small></div><button class="lb" id="flVoiceJoin">JOIN VOICE</button></div>'+
