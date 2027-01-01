@@ -1202,7 +1202,7 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
       setTimeout(open, got ? 2000 : st.fails % URLS.length ? 800 : wait); if (!got && st.fails % URLS.length === 0) wait = Math.min(wait * 2, 30000); }; w.onerror = function () { }; }
   window.__mpRoom = { state: function () { return { on: st.on, via: st.via, fails: st.fails }; },
     presence: function (patch) { for (var k in patch) me[k] = patch[k]; H.moved = Date.now(); send();
-      var f = JSON.stringify([me.s, me.e, me.on, me.rt]), ch = f !== H.fast; H.fast = f;   /* (kept as text: the game hands over the same list of chat lines each time, with a line added) */
+      var f = JSON.stringify([me.s, me.e, me.on, me.rt, me.c, me.kl]), ch = f !== H.fast; H.fast = f;   /* (kept as text: the game hands over the same list of chat lines each time, with a line added) */
       if (H.run && !wsUp && (H.sleep || ch)) hpoll();   /* (a chat line, a move, a room, coming into the game: at once on the slow line too) */
       return Promise.resolve(); }, onPeers: function (fn) { cbs.push(fn); tell(); } };
   open(); if (v0 === 'http') hstart(); else later(); })();</script>
@@ -1212,11 +1212,12 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
     d.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:rgba(20,8,24,.92);display:flex;align-items:center;justify-content:center;font-family:Fredoka,system-ui,sans-serif';
     d.innerHTML = '<div style="max-width:440px;margin:16px;padding:26px 24px;border-radius:20px;background:#fff0f6;color:#4a1d3a;text-align:center;box-shadow:0 10px 40px #0008">'
       + '<div style="font-size:30px">🌸 Fractured Light 🌸</div><p style="font-size:17px;line-height:1.45">This game is for players <b>18 and up</b>. It has dark and spooky story moments.</p>'
-      + '<p style="font-size:15px;line-height:1.45">Other people playing right now can walk around and type to you. Be kind! Press <b>🌐</b> to see who is here and <b>mute</b> anyone. Nothing you type is saved.</p>'
+      + '<p style="font-size:15px;line-height:1.45">Other people playing right now can walk around and type to you. Be kind! Press <b>🌐</b> to see who is here and <b>mute</b> anyone. Voice chat is optional and starts off. Nothing you type is saved.</p>'
       + '<button id="fl18go" style="font:inherit;font-size:18px;padding:10px 26px;border:0;border-radius:999px;background:#e0569a;color:#fff;cursor:pointer">I am 18+ · Play</button></div>';
     document.body.appendChild(d); document.getElementById('fl18go').onclick = function () { try { localStorage.setItem(k, '1'); } catch (e) { } d.remove(); }; }
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); })();</script>
-<script src="life.js"></script>
+<script src="room-voice.js?v=1"></script>
+<script src="life.js?v=team1"></script>
 <script src="satan-link.js"></script>
 <script src="satan-player.js"></script>
 <link rel="stylesheet" href="cute.css">
