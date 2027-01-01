@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Fractured Light · multiplayer checks</title>
+<style>body{background:#201229;color:#fff2f9;margin:8vw;font:18px/1.55 system-ui}button{font:inherit;padding:10px 16px;border:none;border-radius:22px;background:#ffbada;color:#361534}h1{color:#ffbada}small{display:block}#result{white-space:pre-wrap}#flVoiceDock{display:none!important}</style></head>
+<body><h1>Fractured Light</h1><h2>Multiplayer checks</h2><p>Test a private relay packet and a pair of voice connections in this tab. Both use synthetic data. The microphone stays off.</p>
+<button id="run">Run checks</button><div id="result" role="status"></div>
+<button id="flVoiceJoin" hidden></button><span id="flVoiceNote" hidden></span>
+<script src="room-voice.js?v=2"></script>
+<script>
+const log=s=>document.getElementById("result").textContent+=s+"\n";
+const delay=t=>new Promise(r=>setTimeout(r,t));
+async function relay(){
+ const unique="r"+crypto.randomUUID().replaceAll("-","").slice(0,12);
+ const pair=[],ids=[],pending=new Map();
+ const endpoint="wss://aura-play.aura-heart.workers.dev/aura-play/ws";
+ try{
+  await Promise.race([delay(10000).then(()=>{throw Error("Handshake timed out")}),
+   Promise.all([0,1].map(i=>new Promise((resolve,reject)=>{
+    const w=pair[i]=new WebSocket(endpoint);
+    w.onmessage=e=>{
+     const m=JSON.parse(e.data);
+     if(m.t==="hi"){ids[i]=m.id;resolve()}
+     if(m.t==="p"&&m.id===ids[0]&&m.p?.rt===unique&&pending.has(m.p?.co?.n)){
+      const sent=pending.get(m.p.co.n);
+      log("Received "+sent.length+" bytes · outfit "+(m.p.kl?.d==="knit-blossom"?"OK":"missing")+" · monsters "+(m.p.co.m===sent.co.m?"OK":"missing")+" · signaling "+(m.p.vc?.f?.[3]===sent.vc.f[3]?"OK":"missing"));
+      pending.delete(m.p.co.n);
+     }
+    };
+    w.onerror=()=>reject(Error("Relay connection failed"));
+   })))]);
+  log("Both test players connected");
+  for(const size of [880,2400,3650,5150]){
+   const p={v:1,on:1,in:1,n:"Line test",x:-2304,z:-98,rt:unique,kl:{v:1,d:"knit-blossom"},co:{z:"woods",n:size,m:"m".repeat(Math.min(760,Math.floor(.4*size)))},vc:{f:["test",0,1,"v".repeat(Math.min(720,Math.floor(.3*size)))]}};
+   p.pad="x".repeat(Math.max(0,size-JSON.stringify(p).length-9));
+   pending.set(size,{...p,length:JSON.stringify(p).length});
+   pair[0].send(JSON.stringify({t:"p",p}));
+   await delay(950);
+  }
+  await delay(1800);
+  if(pending.size)log("Unconfirmed relay sizes "+[...pending.keys()].join(", "));
+ }finally{pair.forEach(w=>w.close())}
+}
+async function audio(){
+ if(!navigator.mediaDevices||!window.AudioWorkletNode)throw Error("AudioWorklet unavailable");
+ const Real=window.AudioContext, ctx=new Real(),streams=[],links=[],played=[0,0],button=document.getElementById("flVoiceJoin"),note=document.getElementById("flVoiceNote");
+ const fake=async()=>{const d=ctx.createMediaStreamDestination();const silent=ctx.createConstantSource();silent.offset.value=0;silent.connect(d);silent.start();streams.push(d.stream);return d.stream};
+ Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:fake,configurable:true});
+ if(navigator.mediaDevices.getUserMedia!==fake)throw Error("Could not install test source");
+ let count=0;
+ window.AudioContext=class extends Real {
+  constructor(c){super(c);this.i=count++}
+  createBufferSource(){
+   const src=super.createBufferSource(),start=src.start.bind(src);
+   src.start=(...a)=>{played[this.i]++;start(...a)};
+   return src;
+  }
+ };
+ let packets=[null,null],pair=[],ids=[],largest=0,frameCount=0;
+ const unique='r'+crypto.randomUUID().replaceAll('-','').slice(0,12);
+ try{
+  await ctx.resume();
+  for(const i of [0,1]){
+   let api=FLRoomVoice.create({room:()=>unique,online:()=>true,muted:()=>false,notify:()=>{},peers:()=>[{id:'other',name:'Tester',info:packets[1-i]}]});
+   links.push(api);api.bind();await button.onclick();
+   if(!api.sync())throw Error(note.innerText);
+  }
+  log('Test sources joined. Tracks off · '+streams.every(s=>!s.getAudioTracks()[0].enabled));
+  for(let i=0;i<2;i++){
+   const w=pair[i]=new WebSocket('wss://aura-play.aura-heart.workers.dev/aura-play/ws');
+   w.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.t==='hi')ids[i]=m.id;
+    if(m.t==='p'&&m.id===ids[1-i]&&m.p?.rt===unique){
+     packets[1-i]=m.p.vc;
+     if(m.p.vc?.f)frameCount++;
+    }
+   };
+  }
+  for(let i=0;i<50&&!(ids[0]&&ids[1]);i++)await delay(200);
+  if(!ids[0]||!ids[1])throw Error("No voice relay");
+  for(let j=0;j<32;j++){
+   if(j===8)window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyU"}));
+   if(j===24)window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyU"}));
+   for(let i=0;i<2;i++){
+    let p={v:1,on:1,in:1,n:"Line test",rt:unique,x:-2304,z:-98,kl:{d:"knit-blossom",p:"a".repeat(490)},co:{z:"woods",n:j+1,m:"m".repeat(750)},vc:links[i].sync()};
+    let data=JSON.stringify({t:"p",p});
+    largest=Math.max(largest,data.length);
+    pair[i].send(data);
+   }
+   await delay(200);
+  }
+  log('Encrypted packets with audio · '+frameCount+' · Largest message '+largest+' bytes');
+  log('Decoded frames played in both directions · '+played.join(' / '));
+  log('Tracks off after release · '+streams.every(s=>!s.getAudioTracks()[0].enabled));
+ }finally{
+  pair.forEach(w=>w.close());links.forEach(l=>l.leave());await ctx.close();
+  window.AudioContext=Real;delete navigator.mediaDevices.getUserMedia;
+ }
+}
+document.getElementById('run').onclick=async function(){
+ this.disabled=true;
+ await audio().catch(e=>log('Voice · '+e.message));
+ log("Checks complete");
+};
+</script></body></html>
