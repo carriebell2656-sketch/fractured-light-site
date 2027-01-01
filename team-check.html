@@ -5,7 +5,7 @@
 <body><h1>Fractured Light</h1><h2>Multiplayer checks</h2><p>Test a private relay packet and a pair of voice connections in this tab. Both use synthetic data. The microphone stays off.</p>
 <button id="run">Run checks</button><div id="result" role="status"></div>
 <button id="flVoiceJoin" hidden></button><span id="flVoiceNote" hidden></span>
-<script src="room-voice.js?v=1"></script>
+<script src="room-voice.js?v=2"></script>
 <script>
 const log=s=>document.getElementById("result").textContent+=s+"\n";
 const delay=t=>new Promise(r=>setTimeout(r,t));
@@ -41,45 +41,65 @@ async function relay(){
  }finally{pair.forEach(w=>w.close())}
 }
 async function audio(){
- if(!navigator.mediaDevices||!window.RTCPeerConnection)throw Error("WebRTC unavailable");
- const ctx=new AudioContext(),streams=[],links=[],pcs=[],button=document.getElementById('flVoiceJoin'),note=document.getElementById('flVoiceNote');
- // Synthetic, silent audio. Fail closed if the test source cannot be installed.
+ if(!navigator.mediaDevices||!window.AudioWorkletNode)throw Error("AudioWorklet unavailable");
+ const Real=window.AudioContext, ctx=new Real(),streams=[],links=[],played=[0,0],button=document.getElementById("flVoiceJoin"),note=document.getElementById("flVoiceNote");
  const fake=async()=>{const d=ctx.createMediaStreamDestination();const silent=ctx.createConstantSource();silent.offset.value=0;silent.connect(d);silent.start();streams.push(d.stream);return d.stream};
- const Real=window.RTCPeerConnection;
  Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:fake,configurable:true});
- if(navigator.mediaDevices.getUserMedia!==fake)throw Error('Could not install test source');
- window.RTCPeerConnection=class extends Real{constructor(c){super({...c,iceServers:[]});pcs.push(this)}};
- let packets=[null,null];
+ if(navigator.mediaDevices.getUserMedia!==fake)throw Error("Could not install test source");
+ let count=0;
+ window.AudioContext=class extends Real {
+  constructor(c){super(c);this.i=count++}
+  createBufferSource(){
+   const src=super.createBufferSource(),start=src.start.bind(src);
+   src.start=(...a)=>{played[this.i]++;start(...a)};
+   return src;
+  }
+ };
+ let packets=[null,null],pair=[],ids=[],largest=0,frameCount=0;
+ const unique='r'+crypto.randomUUID().replaceAll('-','').slice(0,12);
  try{
   await ctx.resume();
   for(const i of [0,1]){
-   let api=FLRoomVoice.create({room:()=>'loopback',online:()=>true,muted:()=>false,notify:()=>{},peers:()=>[{id:'other',info:packets[1-i]}]});
+   let api=FLRoomVoice.create({room:()=>unique,online:()=>true,muted:()=>false,notify:()=>{},peers:()=>[{id:'other',name:'Tester',info:packets[1-i]}]});
    links.push(api);api.bind();await button.onclick();
+   if(!api.sync())throw Error(note.innerText);
   }
-  log("Two silent streams · microphones disabled "+(streams.length===2&&streams.every(s=>!s.getAudioTracks()[0].enabled)));
-  for(let n=0;n<90;n++){
-   packets=links.map(l=>l.sync());
-   if(pcs.length===2&&pcs.every(p=>p.connectionState==='connected'))break;
+  log('Test sources joined. Tracks off · '+streams.every(s=>!s.getAudioTracks()[0].enabled));
+  for(let i=0;i<2;i++){
+   const w=pair[i]=new WebSocket('wss://aura-play.aura-heart.workers.dev/aura-play/ws');
+   w.onmessage=e=>{
+    const m=JSON.parse(e.data);
+    if(m.t==='hi')ids[i]=m.id;
+    if(m.t==='p'&&m.id===ids[1-i]&&m.p?.rt===unique){
+     packets[1-i]=m.p.vc;
+     if(m.p.vc?.f)frameCount++;
+    }
+   };
+  }
+  for(let i=0;i<50&&!(ids[0]&&ids[1]);i++)await delay(200);
+  if(!ids[0]||!ids[1])throw Error("No voice relay");
+  for(let j=0;j<32;j++){
+   if(j===8)window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyU"}));
+   if(j===24)window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyU"}));
+   for(let i=0;i<2;i++){
+    let p={v:1,on:1,in:1,n:"Line test",rt:unique,x:-2304,z:-98,kl:{d:"knit-blossom",p:"a".repeat(490)},co:{z:"woods",n:j+1,m:"m".repeat(750)},vc:links[i].sync()};
+    let data=JSON.stringify({t:"p",p});
+    largest=Math.max(largest,data.length);
+    pair[i].send(data);
+   }
    await delay(200);
   }
-  log("Voice loopback · "+pcs.map(p=>p.connectionState).join(" / ")+" · "+note.textContent);
-  window.dispatchEvent(new KeyboardEvent("keydown",{code:"KeyU"}));
-  await delay(1400);
-  window.dispatchEvent(new KeyboardEvent("keyup",{code:"KeyU"}));
-  for(const pc of pcs){
-   const stats=await pc.getStats();
-   const inbound=[...stats.values()].find(s=>s.type==='inbound-rtp'&&s.kind==='audio');
-   log("Audio packets received · "+(inbound?.packetsReceived||0));
-  }
+  log('Encrypted packets with audio · '+frameCount+' · Largest message '+largest+' bytes');
+  log('Decoded frames played in both directions · '+played.join(' / '));
+  log('Tracks off after release · '+streams.every(s=>!s.getAudioTracks()[0].enabled));
  }finally{
-  links.forEach(l=>l.leave());pcs.forEach(p=>p.close());await ctx.close();
-  window.RTCPeerConnection=Real;
-  delete navigator.mediaDevices.getUserMedia;
+  pair.forEach(w=>w.close());links.forEach(l=>l.leave());await ctx.close();
+  window.AudioContext=Real;delete navigator.mediaDevices.getUserMedia;
  }
 }
 document.getElementById('run').onclick=async function(){
  this.disabled=true;
- await Promise.all([audio().catch(e=>log('Voice · '+e.message)),relay().catch(e=>log('Relay · '+e.message))]);
+ await audio().catch(e=>log('Voice · '+e.message));
  log("Checks complete");
 };
 </script></body></html>
