@@ -149,7 +149,7 @@ body.asleep #hud,body.asleep #lhud,body.asleep #keys,body.asleep #hint{opacity:0
 <div id="fade"></div><div id="wipe"></div><div id="toast"></div>
 <div id="castSheet"><div><h2>who is who?</h2><p>Check who each file is. Leave the last box empty for someone's everyday look. A word in it (cardigan, jacket, magical) makes that file one more outfit for them.</p><div class="cf h"><span>FILE</span><span>WHO IS IT</span><span>OUTFIT</span></div><div id="castList"></div><div class="row"><button class="big" id="castGo"><span>Bring them in</span></button><button class="mini" id="castNo">never mind</button></div></div></div>
 <input type="file" id="fAll" accept=".vrm,.glb" multiple hidden><input type="file" id="fVrm" accept=".vrm" hidden><input type="file" id="fSpr" accept="image/*,video/*,.gif,.mp4,.webm,.mov" multiple hidden>
-<script src="chapel3d.js?v=tree1"></script>
+<script src="chapel3d.js?v=stage1"></script>
 <script>
 // Mobile mode also has an explicit link for testing or low-memory tablets.
 const iosCast = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
@@ -1362,6 +1362,7 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
       else if (m.t === 'bye') { delete peers[m.id]; tell(); } };
     w.onclose = function () { clearTimeout(tmo); if (got) { wsUp = false; st.on = false; peers = {}; tell(); later(); } else { ui++; st.fails++; if (st.fails >= 3) hstart(); }   /* (three misses, both ways tried: the plain requests take over, and this goes on trying behind them. Not sooner: a line that only dropped for a moment comes back by itself) */
       setTimeout(open, got ? 2000 : st.fails % URLS.length ? 800 : wait); if (!got && st.fails % URLS.length === 0) wait = Math.min(wait * 2, 30000); }; w.onerror = function () { }; }
+  window.__mpSoft = soft;   /* (the same filter for the words on a friend's stage sign) */
   window.__mpRoom = { state: function () { return { on: st.on, via: st.via, fails: st.fails }; },
     presence: function (patch) { for (var k in patch) me[k] = patch[k]; H.moved = Date.now(); send();
       var f = JSON.stringify([me.s, me.e, me.on, me.rt, me.c, me.kl]), ch = f !== H.fast; H.fast = f;   /* (kept as text: the game hands over the same list of chat lines each time, with a line added) */
@@ -1379,7 +1380,7 @@ window.game = { fits: fitList, wear, guess, castSheet, addDome, get G() { return
     document.body.appendChild(d); document.getElementById('fl18go').onclick = function () { try { localStorage.setItem(k, '1'); } catch (e) { } d.remove(); }; }
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show); })();</script>
 <script src="room-voice.js?v=2"></script>
-<script src="life.js?v=team6"></script>
+<script src="life.js?v=team7"></script>
 <script src="satan-link.js"></script>
 <script src="satan-player.js"></script>
 <link rel="stylesheet" href="cute.css">
